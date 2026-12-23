@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { AlertTriangle, Inbox, RefreshCw, WifiOff } from 'lucide-react';
 import type { AlertLevel, HealthState, SosStatus } from '../api/types';
 import { ApiError } from '../api/client';
-import { levelTone, priorityTone, SOS_LABEL, sosTone, stateLabel, type Tone } from '../lib/states';
+import { priorityTone, SOS_LABEL, sosTone, stateLabel, stateTone, type Tone } from '../lib/states';
 import { batteryPct, num } from '../lib/format';
 import { ScrambleText } from './effects';
 
@@ -47,7 +47,7 @@ export function Chip({ tone = 'muted', children, dot, size, sweep, title }: {
 /** Wearable fusion state; critical states get the sweep, every change decodes in. */
 export function StateChip({ state, level, size }: { state: HealthState; level: AlertLevel; size?: 'lg' }) {
   return (
-    <Chip tone={levelTone(level)} dot sweep={level === 'critical'} size={size} title={`Alert level: ${level}`}>
+    <Chip tone={stateTone(state, level)} dot sweep={level === 'critical'} size={size} title={`Alert level: ${level}`}>
       <ScrambleText text={stateLabel(state).toUpperCase()} className="chip-text" />
     </Chip>
   );
@@ -147,11 +147,11 @@ export function ErrorState({ error, onRetry, title }: { error: ApiError | Error 
 
 // ─── Small indicators ────────────────────────────────────────────────────────
 
-export function Battery({ volts }: { volts: number | null | undefined }) {
-  const p = batteryPct(volts);
+export function Battery({ volts, percent }: { volts: number | null | undefined; percent?: number | null }) {
+  const p = percent ?? batteryPct(volts);
   if (p === null) return <span className="battery muted">—</span>;
   return (
-    <span className={`battery ${p < 20 ? 'battery--low' : ''}`} title={`${num(volts, 2)} V`}>
+    <span className={`battery ${p < 20 ? 'battery--low' : ''}`} title={percent == null ? `${num(volts, 2)} V` : undefined}>
       <span className="battery-cell" aria-hidden="true"><span style={{ width: `${p}%` }} /></span>
       {p}%
     </span>

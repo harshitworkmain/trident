@@ -133,7 +133,7 @@ class Scheduler:
 
 
 def default_jobs() -> List[Job]:
-    from .services import alerts, auth, public_data, rov, sos, telemetry
+    from .services import alerts, auth, google_health, public_data, rov, routes, sos, telemetry
     from .services.weather import WEATHER
     s = get_settings()
     return [
@@ -141,8 +141,10 @@ def default_jobs() -> List[Job]:
         Job('sos_auto_triage', 10, lambda: sos.auto_triage(s.auto_assign_max_priority), initial_delay_s=3),
         Job('alert_escalation', 30, lambda: alerts.escalate(s.alert_escalate_s)),
         Job('rov_simulation', 1, rov.tick),
-        Job('weather_refresh', 30 * 60, WEATHER.refresh, initial_delay_s=2),
+        Job('weather_refresh', 60, WEATHER.refresh_if_due, initial_delay_s=2),     # every 15 min; 2 min if offline
+        Job('rescue_routes', 30, routes.refresh_active, initial_delay_s=8),
         Job('public_data', 3 * 3600, public_data.refresh_rivers, initial_delay_s=5),
+        Job('google_health', 120, google_health.sync_all, initial_delay_s=10),
         Job('retention', 6 * 3600, lambda: (telemetry.retention(), auth.purge_tokens(), rov.prune_samples()),
             initial_delay_s=60),
     ]

@@ -1,0 +1,1271 @@
+[
+ {
+  "id": "fall_still",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 13.4,
+  "steps": [
+   {
+    "text": "DEMO-FALL-STILL: Trident band, acted fall, then lying still 01 at 10x",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "Alert CONCUSSIVE_STASIS (fall p=0.80 @ 24.5 g; immobile 30 s; severe impact (> 6 g or ~1 m drop))",
+    "ok": true,
+    "t": 13.4
+   }
+  ]
+ },
+ {
+  "id": "watch_fall",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 45.6,
+  "steps": [
+   {
+    "text": "DEMO-WATCH-FALL: Watch, daily activities, then an acted fall 01",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "Alert CONCUSSIVE_STASIS (fall p=0.80 @ 24.5 g; immobile 30 s; severe impact (> 6 g or ~1 m drop))",
+    "ok": true,
+    "t": 45.6
+   }
+  ]
+ },
+ {
+  "id": "low_oxygen",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 1.2,
+  "steps": [
+   {
+    "text": "DEMO-LOW-OXYGEN: Finger oximeter, hospital patient 32",
+    "ok": null,
+    "t": 0.2
+   },
+   {
+    "text": "Alert ASPIRATION_HYPOXIA (SpO2 84 %; HR 81 not verified)",
+    "ok": true,
+    "t": 1.2
+   }
+  ]
+ },
+ {
+  "id": "irregular_heart",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 15.7,
+  "steps": [
+   {
+    "text": "DEMO-IRREGULAR-HEART: Chest strap, hospital patient 001",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "Notice \"irregular heartbeat\"",
+    "ok": true,
+    "t": 1.2
+   },
+   {
+    "text": "15 s of readings assessed",
+    "ok": true,
+    "t": 15.7
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 15.7
+   }
+  ]
+ },
+ {
+  "id": "rate_only",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 1.2,
+  "steps": [
+   {
+    "text": "DEMO-RATE-ONLY: Heart rate only, stress study volunteer S05",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "Readings arrive (85 bpm)",
+    "ok": true,
+    "t": 1.2
+   },
+   {
+    "text": "Not assessed (NOT_ASSESSED)",
+    "ok": true,
+    "t": 1.2
+   },
+   {
+    "text": "No risk number is shown",
+    "ok": true,
+    "t": 1.2
+   }
+  ]
+ },
+ {
+  "id": "cardiac_arrest",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 17.7,
+  "steps": [
+   {
+    "text": "DEMO-CARDIAC-ARREST: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 16.1
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 16.2
+   },
+   {
+    "text": "Injected: Heart stops",
+    "ok": null,
+    "t": 16.2
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (no beats 10 s with contact, immobile)",
+    "ok": true,
+    "t": 17.7
+   }
+  ]
+ },
+ {
+  "id": "fast_rhythm",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 19.1,
+  "steps": [
+   {
+    "text": "DEMO-FAST-RHYTHM: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "Injected: Very fast, irregular heartbeat",
+    "ok": null,
+    "t": 15.5
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (irregular rhythm p=0.87 with BPM 183; HR 183 trusted)",
+    "ok": true,
+    "t": 19.1
+   }
+  ]
+ },
+ {
+  "id": "oxygen_drop",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 20.7,
+  "steps": [
+   {
+    "text": "DEMO-OXYGEN-DROP: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "Injected: Oxygen falls",
+    "ok": null,
+    "t": 15.5
+   },
+   {
+    "text": "Alert ASPIRATION_HYPOXIA (SpO2 87 %; HR 81 trusted)",
+    "ok": true,
+    "t": 20.7
+   }
+  ]
+ },
+ {
+  "id": "blood_loss",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 39.6,
+  "steps": [
+   {
+    "text": "DEMO-BLOOD-LOSS: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 15.6
+   },
+   {
+    "text": "Injected: Blood-loss shock",
+    "ok": null,
+    "t": 15.6
+   },
+   {
+    "text": "Alert HEMORRHAGIC_SHOCK (HR 137 at rest rising, skin temp falling, EDA ×1.8; HR 137 trusted)",
+    "ok": true,
+    "t": 39.6
+   }
+  ]
+ },
+ {
+  "id": "trapped",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 42.8,
+  "steps": [
+   {
+    "text": "DEMO-TRAPPED: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 16.0
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 16.0
+   },
+   {
+    "text": "Injected: Trapped: still, heart racing",
+    "ok": null,
+    "t": 16.0
+   },
+   {
+    "text": "Alert CRUSH_ENTRAPMENT (immobile 300 s, HR 124 (+43 vs baseline); HR 124 trusted)",
+    "ok": true,
+    "t": 42.8
+   }
+  ]
+ },
+ {
+  "id": "hypothermia",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 36.7,
+  "steps": [
+   {
+    "text": "DEMO-HYPOTHERMIA: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "No alert before the injection",
+    "ok": true,
+    "t": 15.6
+   },
+   {
+    "text": "Injected: Cold water",
+    "ok": null,
+    "t": 15.6
+   },
+   {
+    "text": "Alert HYPOTHERMIA_RISK (skin 29.8 °C falling; HR 79 trusted)",
+    "ok": true,
+    "t": 36.7
+   }
+  ]
+ },
+ {
+  "id": "drowning",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 19.1,
+  "steps": [
+   {
+    "text": "DEMO-DROWNING: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 16.5
+   },
+   {
+    "text": "Injected: Under water, oxygen falls",
+    "ok": null,
+    "t": 16.5
+   },
+   {
+    "text": "Alert ASPIRATION_HYPOXIA (SpO2 91 % (−2.2 % in 10 s); submerged (wet, pressure rising); HR 79 trusted)",
+    "ok": true,
+    "t": 19.1
+   },
+   {
+    "text": "Recognised as submerged",
+    "ok": true,
+    "t": 19.1
+   }
+  ]
+ },
+ {
+  "id": "fall_trapped",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 25.1,
+  "steps": [
+   {
+    "text": "DEMO-FALL-TRAPPED: Trident band, acted fall, then lying still 01 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "The recorded fall has happened",
+    "ok": true,
+    "t": 10.0
+   },
+   {
+    "text": "Injected: Trapped: still, heart racing",
+    "ok": null,
+    "t": 10.0
+   },
+   {
+    "text": "Alert CONCUSSIVE_STASIS (fall p=0.80 @ 24.5 g; immobile 30 s; severe impact (> 6 g or ~1 m drop))",
+    "ok": true,
+    "t": 13.2
+   },
+   {
+    "text": "Alert CRUSH_ENTRAPMENT (immobile 153 s after impact, HR 125 (+55 vs baseline); HR 125 trusted)",
+    "ok": true,
+    "t": 25.1
+   }
+  ]
+ },
+ {
+  "id": "panic",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 36.9,
+  "steps": [
+   {
+    "text": "DEMO-PANIC: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 16.0
+   },
+   {
+    "text": "Injected: Panic",
+    "ok": null,
+    "t": 16.0
+   },
+   {
+    "text": "State \"elevated stress\"",
+    "ok": true,
+    "t": 36.9
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 36.9
+   }
+  ]
+ },
+ {
+  "id": "ordinary",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 60.6,
+  "steps": [
+   {
+    "text": "DEMO-ORDINARY: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "600 s of readings assessed",
+    "ok": true,
+    "t": 60.6
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 60.6
+   }
+  ]
+ },
+ {
+  "id": "gets_up",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 54.1,
+  "steps": [
+   {
+    "text": "DEMO-GETS-UP: Trident band, acted fall, then lying still 01 at 4x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "The recorded fall has happened",
+    "ok": true,
+    "t": 23.6
+   },
+   {
+    "text": "Injected: moving about",
+    "ok": null,
+    "t": 23.6
+   },
+   {
+    "text": "120 s of readings assessed",
+    "ok": true,
+    "t": 54.1
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 54.1
+   }
+  ]
+ },
+ {
+  "id": "band_off",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 27.6,
+  "steps": [
+   {
+    "text": "DEMO-BAND-OFF: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "Injected: Band taken off while moving",
+    "ok": null,
+    "t": 15.5
+   },
+   {
+    "text": "120 s of readings assessed",
+    "ok": true,
+    "t": 27.6
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 27.6
+   },
+   {
+    "text": "Staff see the sensor fault (SENSOR_FAULT: contact lost while moving or battery low - cardiac rules suppresse)",
+    "ok": true,
+    "t": 27.6
+   }
+  ]
+ },
+ {
+  "id": "low_battery",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 27.6,
+  "steps": [
+   {
+    "text": "DEMO-LOW-BATTERY: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "Injected: No heartbeat, but the battery is low",
+    "ok": null,
+    "t": 15.5
+   },
+   {
+    "text": "120 s of readings assessed",
+    "ok": true,
+    "t": 27.5
+   },
+   {
+    "text": "No alert was raised",
+    "ok": true,
+    "t": 27.6
+   },
+   {
+    "text": "Staff see the sensor fault (SENSOR_FAULT: contact lost while moving or battery low - cardiac rules suppresse)",
+    "ok": true,
+    "t": 27.6
+   }
+  ]
+ },
+ {
+  "id": "dead_sensors",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 18.6,
+  "steps": [
+   {
+    "text": "DEMO-DEAD-SENSORS: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 15.5
+   },
+   {
+    "text": "Injected: all body sensors dead",
+    "ok": null,
+    "t": 15.5
+   },
+   {
+    "text": "Not assessed",
+    "ok": true,
+    "t": 18.6
+   }
+  ]
+ },
+ {
+  "id": "web_form",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.1,
+  "steps": [
+   {
+    "text": "The priority has reasons (P2: flood emergency, 2 injured, 4 people to rescue, elderly, water critical, age 72)",
+    "ok": true,
+    "t": 0.1
+   },
+   {
+    "text": "The caller can follow it",
+    "ok": true,
+    "t": 0.1
+   },
+   {
+    "text": "Nobody can with a wrong code",
+    "ok": true,
+    "t": 0.1
+   }
+  ]
+ },
+ {
+  "id": "sms_request",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.4,
+  "steps": [
+   {
+    "text": "3 people, 1 injured, flood, elderly",
+    "ok": true,
+    "t": 0.4
+   },
+   {
+    "text": "The answer names the request (TRIDENT: request SOS-44RYTR received, priority P3. Track: ht)",
+    "ok": true,
+    "t": 0.4
+   }
+  ]
+ },
+ {
+  "id": "sos_button",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 2.0,
+  "steps": [
+   {
+    "text": "DEMO-SOS-BUTTON: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Readings arrive",
+    "ok": true,
+    "t": 1.5
+   },
+   {
+    "text": "The band gets its confirmation",
+    "ok": true,
+    "t": 2.0
+   },
+   {
+    "text": "At least P2, linked to the band (P2)",
+    "ok": true,
+    "t": 2.0
+   },
+   {
+    "text": "Position from the band",
+    "ok": true,
+    "t": 2.0
+   },
+   {
+    "text": "Alert for the control room",
+    "ok": true,
+    "t": 2.0
+   }
+  ]
+ },
+ {
+  "id": "asks_twice",
+  "status": "passed",
+  "source": "none",
+  "seconds": 28.3,
+  "steps": [
+   {
+    "text": "Second request linked to the first (SOS-MPM5CB → SOS-P8NDQU)",
+    "ok": true,
+    "t": 0.0
+   },
+   {
+    "text": "The first gets a team (Water & Supplies Unit)",
+    "ok": true,
+    "t": 17.2
+   },
+   {
+    "text": "The second does not",
+    "ok": true,
+    "t": 28.3
+   }
+  ]
+ },
+ {
+  "id": "resent",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.0,
+  "steps": [
+   {
+    "text": "Same reference both times (SOS-NPQTS5)",
+    "ok": true,
+    "t": 0.0
+   }
+  ]
+ },
+ {
+  "id": "bad_input",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.6,
+  "steps": [
+   {
+    "text": "More injured than people is refused (HTTP 422: Request validation failed)",
+    "ok": true,
+    "t": 0.0
+   },
+   {
+    "text": "DEMO-BAD-INPUT: Finger oximeter, hospital patient 32",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Alert ASPIRATION_HYPOXIA (SpO2 84 %; HR 81 not verified)",
+    "ok": true,
+    "t": 0.6
+   },
+   {
+    "text": "Naming someone else's wearable does not raise the priority (P4)",
+    "ok": true,
+    "t": 0.6
+   }
+  ]
+ },
+ {
+  "id": "gets_worse",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 17.8,
+  "steps": [
+   {
+    "text": "DEMO-GETS-WORSE: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Request SOS-GXD6T8 linked to the band by a dispatcher, P4",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "60 s of ordinary readings accepted",
+    "ok": true,
+    "t": 6.6
+   },
+   {
+    "text": "Injected: Heart stops",
+    "ok": null,
+    "t": 6.6
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (no beats 10 s with contact, immobile)",
+    "ok": true,
+    "t": 8.1
+   },
+   {
+    "text": "Priority raised (P4 → P2)",
+    "ok": true,
+    "t": 17.8
+   },
+   {
+    "text": "The reason is the measured state",
+    "ok": true,
+    "t": 17.8
+   }
+  ]
+ },
+ {
+  "id": "auto_dispatch",
+  "status": "passed",
+  "source": "none",
+  "seconds": 9.9,
+  "steps": [
+   {
+    "text": "A team is assigned without a dispatcher (Water & Supplies Unit)",
+    "ok": true,
+    "t": 9.7
+   },
+   {
+    "text": "Driving times were compared (Water & Supplies Unit 18 min, Chennai ROV Beta 24 min, Chennai ROV Alpha 25 min)",
+    "ok": true,
+    "t": 9.8
+   },
+   {
+    "text": "Road route team → caller → hospital",
+    "ok": true,
+    "t": 9.9
+   },
+   {
+    "text": "The caller sees the team (Water & Supplies Unit)",
+    "ok": true,
+    "t": 9.9
+   }
+  ]
+ },
+ {
+  "id": "no_teams",
+  "status": "passed",
+  "source": "none",
+  "seconds": 19.5,
+  "steps": [
+   {
+    "text": "5 teams taken off duty",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Request marked \"awaiting resources\"",
+    "ok": true,
+    "t": 9.7
+   },
+   {
+    "text": "The operations page says so (1 waiting)",
+    "ok": true,
+    "t": 9.7
+   },
+   {
+    "text": "Teams back on duty",
+    "ok": null,
+    "t": 9.8
+   },
+   {
+    "text": "Dispatched (Medical Response North)",
+    "ok": true,
+    "t": 19.5
+   }
+  ]
+ },
+ {
+  "id": "move_team",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.2,
+  "steps": [
+   {
+    "text": "Chennai ROV Alpha assigned to SOS-VVPEK4, P5",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "Suggestion shown (Chennai ROV Alpha from SOS-VVPEK4)",
+    "ok": true,
+    "t": 0.1
+   },
+   {
+    "text": "Nothing moves by itself",
+    "ok": true,
+    "t": 0.1
+   },
+   {
+    "text": "Moved after the dispatcher confirms",
+    "ok": true,
+    "t": 0.1
+   }
+  ]
+ },
+ {
+  "id": "extreme",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 69.5,
+  "steps": [
+   {
+    "text": "DEMO-EXTREME: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Chennai ROV Alpha assigned to SOS-JL4JDS, P5",
+    "ok": null,
+    "t": 0.1
+   },
+   {
+    "text": "60 s of ordinary readings accepted",
+    "ok": true,
+    "t": 7.2
+   },
+   {
+    "text": "Injected: Heart stops",
+    "ok": null,
+    "t": 7.2
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (no beats 10 s with contact, immobile)",
+    "ok": true,
+    "t": 8.7
+   },
+   {
+    "text": "Not moved yet: the state must last 60 s",
+    "ok": true,
+    "t": 8.7
+   },
+   {
+    "text": "Team moved automatically (Chennai ROV Alpha)",
+    "ok": true,
+    "t": 69.5
+   },
+   {
+    "text": "The evidence is on the timeline () from SOS-JL4JDS to Chennai ROV Alpha: P1 98/100; wearable CARDIAC_ARREST risk 0.95 for 60 s; flood emergency)",
+    "ok": true,
+    "t": 69.5
+   }
+  ]
+ },
+ {
+  "id": "two_dispatchers",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.0,
+  "steps": [
+   {
+    "text": "Second change refused (HTTP 409: This request was changed by someone else)",
+    "ok": true,
+    "t": 0.0
+   },
+   {
+    "text": "The first change stands",
+    "ok": true,
+    "t": 0.0
+   }
+  ]
+ },
+ {
+  "id": "rov_mission",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.6,
+  "steps": [
+   {
+    "text": "Moving towards the caller (ROV-001)",
+    "ok": true,
+    "t": 0.6
+   },
+   {
+    "text": "Coming back",
+    "ok": true,
+    "t": 0.6
+   }
+  ]
+ },
+ {
+  "id": "lost_contact",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 61.4,
+  "steps": [
+   {
+    "text": "DEMO-LOST-CONTACT: Trident band, acted fall, then lying still 01 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Alert CONCUSSIVE_STASIS (fall p=0.80 @ 24.5 g; immobile 30 s; severe impact (> 6 g or ~1 m drop))",
+    "ok": true,
+    "t": 12.5
+   },
+   {
+    "text": "Connection cut",
+    "ok": null,
+    "t": 12.5
+   },
+   {
+    "text": "Alert LOST_CONTACT (last seen 48 s ago in CONCUSSIVE_STASIS)",
+    "ok": true,
+    "t": 61.4
+   }
+  ]
+ },
+ {
+  "id": "reconnect",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 54.2,
+  "steps": [
+   {
+    "text": "DEMO-RECONNECT: Trident band, stress study volunteer S03 at 4x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "150 s of ordinary readings accepted",
+    "ok": true,
+    "t": 38.1
+   },
+   {
+    "text": "Injected: Heart stops",
+    "ok": null,
+    "t": 38.1
+   },
+   {
+    "text": "Readings pile up in the band (41 frames)",
+    "ok": true,
+    "t": 53.1
+   },
+   {
+    "text": "The platform knows nothing yet",
+    "ok": true,
+    "t": 53.1
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (no beats 10 s with contact, immobile)",
+    "ok": true,
+    "t": 54.1
+   },
+   {
+    "text": "No gap and no repeat (143 frames in order)",
+    "ok": true,
+    "t": 54.2
+   }
+  ]
+ },
+ {
+  "id": "bad_frames",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 1.8,
+  "steps": [
+   {
+    "text": "DEMO-BAD-FRAMES: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Readings arrive",
+    "ok": true,
+    "t": 1.5
+   },
+   {
+    "text": "Noise refused, frame kept",
+    "ok": true,
+    "t": 1.8
+   },
+   {
+    "text": "A stolen or wrong key is refused",
+    "ok": true,
+    "t": 1.8
+   }
+  ]
+ },
+ {
+  "id": "server_crash",
+  "status": "passed",
+  "source": "injected",
+  "seconds": 58.2,
+  "steps": [
+   {
+    "text": "DEMO-SERVER-CRASH: Trident band, stress study volunteer S03 at 4x",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "Readings arrive",
+    "ok": true,
+    "t": 8.5
+   },
+   {
+    "text": "Server process killed",
+    "ok": null,
+    "t": 8.5
+   },
+   {
+    "text": "The band keeps its readings (14 frames)",
+    "ok": true,
+    "t": 13.5
+   },
+   {
+    "text": "Server started again",
+    "ok": null,
+    "t": 16.5
+   },
+   {
+    "text": "Backlog delivered",
+    "ok": true,
+    "t": 18.0
+   },
+   {
+    "text": "The request is still there (SOS-9CBLDD)",
+    "ok": true,
+    "t": 18.0
+   },
+   {
+    "text": "No reading lost (46 frames in order)",
+    "ok": true,
+    "t": 18.0
+   },
+   {
+    "text": "219 s of ordinary readings accepted",
+    "ok": true,
+    "t": 55.6
+   },
+   {
+    "text": "Injected: Heart stops",
+    "ok": null,
+    "t": 55.6
+   },
+   {
+    "text": "Alert CARDIAC_ARREST (no beats 10 s with contact, immobile)",
+    "ok": true,
+    "t": 58.2
+   }
+  ]
+ },
+ {
+  "id": "database_busy",
+  "status": "passed",
+  "source": "none",
+  "seconds": 5.6,
+  "steps": [
+   {
+    "text": "Database locked by another program",
+    "ok": null,
+    "t": 0.0
+   },
+   {
+    "text": "The caller is not told it worked (HTTP 503: Database busy or unavailable, retry shortly)",
+    "ok": true,
+    "t": 5.6
+   },
+   {
+    "text": "The retry is accepted",
+    "ok": true,
+    "t": 5.6
+   }
+  ]
+ },
+ {
+  "id": "no_models",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 4.0,
+  "steps": [
+   {
+    "text": "Server started without the health models",
+    "ok": null,
+    "t": 2.3
+   },
+   {
+    "text": "DEMO-NO-MODELS: Trident band, stress study volunteer S03 at 10x",
+    "ok": null,
+    "t": 2.4
+   },
+   {
+    "text": "Readings are stored",
+    "ok": true,
+    "t": 3.9
+   },
+   {
+    "text": "State unknown",
+    "ok": true,
+    "t": 3.9
+   },
+   {
+    "text": "Requests still work",
+    "ok": true,
+    "t": 4.0
+   }
+  ]
+ },
+ {
+  "id": "no_internet",
+  "status": "passed",
+  "source": "none",
+  "seconds": 25.1,
+  "steps": [
+   {
+    "text": "Server started with no way out to the internet",
+    "ok": null,
+    "t": 3.0
+   },
+   {
+    "text": "Weather still shown",
+    "ok": true,
+    "t": 10.8
+   },
+   {
+    "text": "It says where the values come from and when (open-meteo-saved, 2026-12-23T09:00:00Z, stale: False)",
+    "ok": true,
+    "t": 10.8
+   },
+   {
+    "text": "A forecast is still made",
+    "ok": true,
+    "t": 10.8
+   },
+   {
+    "text": "Teams are still sent (Chennai ROV Beta)",
+    "ok": true,
+    "t": 25.1
+   }
+  ]
+ },
+ {
+  "id": "live_weather",
+  "status": "passed",
+  "source": "none",
+  "seconds": 0.0,
+  "steps": [
+   {
+    "text": "Weather loaded",
+    "ok": true,
+    "t": 0.0
+   },
+   {
+    "text": "Live, not stored (28.1 °C, observed 2026-12-23T09:00:00Z)",
+    "ok": true,
+    "t": 0.0
+   },
+   {
+    "text": "48 hours, each with a low, middle and high value",
+    "ok": true,
+    "t": 0.0
+   }
+  ]
+ },
+ {
+  "id": "flood_2015",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 3.1,
+  "steps": [
+   {
+    "text": "November and December 2015 floods, 2015-12-02T04:00:00Z: 4.6 mm recorded that hour",
+    "ok": null,
+    "t": 3.1
+   },
+   {
+    "text": "Requests are being handled (4 open)",
+    "ok": true,
+    "t": 3.1
+   },
+   {
+    "text": "At least one route avoids a flooded road (1 of 4 rerouted)",
+    "ok": true,
+    "t": 3.1
+   }
+  ]
+ },
+ {
+  "id": "flood_2021",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 5.4,
+  "steps": [
+   {
+    "text": "November 2021 floods, 2021-11-12T20:00:00Z: 0.0 mm recorded that hour",
+    "ok": null,
+    "t": 5.4
+   },
+   {
+    "text": "Requests are being handled (6 open)",
+    "ok": true,
+    "t": 5.4
+   },
+   {
+    "text": "At least one route avoids a flooded road (6 of 6 rerouted)",
+    "ok": true,
+    "t": 5.4
+   }
+  ]
+ },
+ {
+  "id": "flood_2023",
+  "status": "passed",
+  "source": "recorded",
+  "seconds": 6.8,
+  "steps": [
+   {
+    "text": "Cyclone Michaung, December 2023, 2023-12-04T05:00:00Z: 8.7 mm recorded that hour",
+    "ok": null,
+    "t": 6.8
+   },
+   {
+    "text": "Requests are being handled (7 open)",
+    "ok": true,
+    "t": 6.8
+   },
+   {
+    "text": "At least one route avoids a flooded road (7 of 7 rerouted)",
+    "ok": true,
+    "t": 6.8
+   }
+  ]
+ }
+]

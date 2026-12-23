@@ -125,6 +125,20 @@ class Device(Base):
     last_summary: Mapped[dict] = mapped_column(JSON, default=dict)      # latest frame summary + fusion state
     state: Mapped[str] = mapped_column(String(32), default='STABLE')
     alert_level: Mapped[str] = mapped_column(String(16), default='none')
+    kind: Mapped[str] = mapped_column(String(16), default='band')       # band | open (any other wearable)
+    profile: Mapped[dict] = mapped_column(JSON, default=dict)           # open: vendor, model, os, app, interval_s
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class WearableLink(Base):
+    """A wearer's consent to read their account at a vendor cloud (Google Health), for devices that cannot
+    share live. One per device; the refresh token is stored encrypted."""
+    __tablename__ = 'wearable_links'
+    device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    refresh_token: Mapped[str] = mapped_column(Text)
+    synced_to: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)      # newest reading imported
+    error: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)            # set = the wearer must reconnect
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

@@ -50,6 +50,8 @@ class Settings:
     sms_secret: str = ''                       # shared secret for the SMS gateway webhook ('' = SMS intake off)
     sms_number: str = ''                       # control-room number shown to the public for SMS SOS
     public_url: str = 'http://localhost:8000'
+    google_client_id: str = ''                 # Google Health API (Fitbit, Pixel Watch); '' = off
+    google_client_secret: str = ''
 
     @property
     def is_production(self) -> bool:
@@ -89,4 +91,6 @@ def get_settings() -> Settings:
         sms_secret=os.environ.get('TRIDENT_SMS_SECRET', ''),
         sms_number=os.environ.get('TRIDENT_SMS_NUMBER', ''),
         public_url=os.environ.get('TRIDENT_PUBLIC_URL', 'http://localhost:8000'),
+        google_client_id=os.environ.get('TRIDENT_GOOGLE_CLIENT_ID', ''),
+        google_client_secret=os.environ.get('TRIDENT_GOOGLE_CLIENT_SECRET', ''),
     )

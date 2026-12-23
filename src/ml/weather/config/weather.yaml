@@ -10,7 +10,7 @@ site:
 
 data:
   start: '2015-01-01'
-  archive_lag_days: 6     # the archive (ERA5/ERA5T) trails real time by ~5 days
+  archive_lag_days: 6     # the archive's last days are preliminary
 
 split:                    # by time, all relative to the last available hour
   test_months: 12         # rolling-origin backtest window (held out)
@@ -42,6 +42,17 @@ seq:
   batch: 256
   lr: 0.002
   train_stride_h: 1
+
+# Live calibration (online.py): at every refresh, shift the quantiles by the model's own errors over the
+# last weeks of live observations. Tuned on Dec 2025 - Oct 2026, checked on Oct - Dec 2026.
+online_calibration:
+  enabled: true
+  window_days: 28
+  half_life_days: 10       # recent errors count more
+  shrink_days: 3           # pulls the shift towards zero when there is little evidence
+  min_days: 5              # below this the fixed 2025 offsets are used alone
+  origin_stride_h: 3
+  variables: [temp, rh, wind]   # not rain or pressure: it made them slightly worse
 
 # Hazard thresholds. Sources: NOAA heat-index categories; IMD heavy-rain (64.5 mm/24 h),
 # very-heavy (115.6 mm/24 h) classes and a 7.6 mm/h "heavy" hourly rate (AMS definition);

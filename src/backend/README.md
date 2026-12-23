@@ -42,6 +42,7 @@ python -m src.backend.app.tools.simulate --with-sos     # optional: virtual wear
 | `TRIDENT_SOS_RATE_PER_MIN`, `TRIDENT_SOS_BURST`, `TRIDENT_LOGIN_RATE_PER_MIN` | 20, 10, 10 | Per-IP token buckets (SOS sized for shelter Wi-Fi / CGNAT sharing one IP) |
 | `TRIDENT_SMS_SECRET`, `TRIDENT_SMS_NUMBER` | empty | SMS gateway webhook secret (empty = SMS intake off) and the number shown to the public |
 | `TRIDENT_PUBLIC_URL` | `http://localhost:8000` | Base URL used in SMS replies and tracking links |
+| `TRIDENT_GOOGLE_CLIENT_ID`, `TRIDENT_GOOGLE_CLIENT_SECRET` | empty | Google Health sign-in for Fitbits that cannot share live (empty = off); see `docs/ANY_WEARABLE.md` |
 | `TRIDENT_EXPOSE_DOCS` | off in production | Serve `/docs` and `/openapi.json` in production |
 
 The full list of variables is in [docs/GETTING_STARTED.md](../../docs/GETTING_STARTED.md).
@@ -65,6 +66,8 @@ app/
                    rov (semi-autonomous missions, exclusive manual control, serial-bridge outbox),
                    weather (cached forecasts), public_data (Open-Meteo GloFAS rivers), analytics, auth
   tools/simulate.py  replay simulator (real recordings -> virtual wearables)
+  demo/            demo wearers and callers, injected signals, the scenarios (services/demo.py: the console page)
+  tools/demo.py    runs every scenario on a throwaway server and reports pass or fail
 migrations/        Alembic revisions
 ```
 

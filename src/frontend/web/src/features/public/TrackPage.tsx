@@ -70,7 +70,7 @@ export function TrackPage() {
               <p className="track-status">{PUBLIC_TEXT[d.status]}</p>
               <dl className="kv">
                 {d.team_name && <><dt>Team</dt><dd>{d.team_name}</dd></>}
-                {d.eta_min != null && <><dt>Estimated arrival</dt><dd className="mono">about {d.eta_min} min</dd></>}
+                {d.eta_min != null && <><dt>Estimated arrival</dt><dd className="mono">about {d.eta_min} min{d.eta_from === 'departure' && ' after the team leaves'}</dd></>}
                 <dt>Sent</dt><dd className="mono">{dayHhmm(d.created_at)}</dd>
                 <dt>Last update</dt><dd className="mono">{dayHhmm(d.updated_at)}</dd>
               </dl>

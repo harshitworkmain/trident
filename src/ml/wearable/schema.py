@@ -85,6 +85,7 @@ class Frame:
     uptime_ms: Optional[int] = None
     fw: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
+    meta: Dict[str, Any] = field(default_factory=dict)     # facts outside FIELDS (open format only)
 
     @property
     def unavailable(self) -> List[str]:

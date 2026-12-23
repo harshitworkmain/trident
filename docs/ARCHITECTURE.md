@@ -32,7 +32,11 @@ flowchart LR
 | Web console | `src/frontend/web` | Public SOS form (offline-capable PWA), tracking, and the staff console: operations, SOS detail, wearables, ROV missions, weather, analytics, admin | [User guide](USER_GUIDE.md), [web README](../src/frontend/web/README.md) |
 | Command server | `src/backend/app` | REST API, WebSocket push, auth, dispatch, telemetry ingest, alerts, background jobs | [Platform design and API contract](PLATFORM_DESIGN.md), [backend README](../src/backend/README.md) |
 | Wearable ML | `src/ml/wearable` | Data pipeline, 5 Tier-1 heads (stress, fall, activity, HR-trust, rhythm), Tier-2 fusion state machine, serving runtime | [Wearable ML architecture](WEARABLE_ML_ARCHITECTURE.md), [training guide](TRAINING_GUIDE.md), [reports](reports/) |
-| Weather | `src/ml/weather` | Multi-variable p10/p50/p90 forecasts to 48 h, hazards, flood-risk index | [Weather model](WEATHER_MODEL.md) |
+| Weather | `src/ml/weather` | Multi-variable p10/p50/p90 forecasts to 48 h, hazards, flood-risk index, agencies' rain as a second opinion | [Weather model](WEATHER_MODEL.md) |
+| Rescue routes | `src/routing`, `services/routes.py`, `services/dispatch.py` | Team to caller to hospital around probably flooded roads; team choice by driving time | [User guide](USER_GUIDE.md) |
+| Other wearables | `src/ml/wearable/open_format.py`, `/connect` | Readings from consumer wearables, checked only where the inputs allow it | [Any wearable](ANY_WEARABLE.md) |
+| Demo control | `demo/`, `services/demo.py`, `tools/demo.py` | Plays wearers, callers and faults through the public API; admin only, off in production | [User guide](USER_GUIDE.md) |
+| Flood replay | `services/replay.py` | The 2015, 2021 and 2023 floods with invented callers, for demonstrations | [User guide](USER_GUIDE.md) |
 | Wearable firmware | `src/firmware` | ESP32 band: sensors, 1.5 s frames, offline queue, SOS button, buzzer, local web UI | [Firmware README](../src/firmware/README.md) |
 | ROV | `src/rov` | Serial bridge between a physical ROV and the server (station protocol); legacy desktop console | [User guide §ROV](USER_GUIDE.md) |
 | ROV vision | `src/cv` | YOLOv8n detection, Haar + LBPH faces, distance estimates on the ROV camera | [CV README](../src/cv/README.md) |
@@ -94,7 +98,8 @@ src/backend/app/            FastAPI app: api/, services/, models.py, db.py, jobs
 src/backend/migrations/     Alembic revisions (SQLite + PostgreSQL)
 src/frontend/web/           React + Vite + TypeScript console (built to dist/, served at /)
 src/ml/wearable/            data, emulator, features, heads, tournament, final (export), serving (runtime, fusion, replay)
-src/ml/weather/             weather data, models, backtests, serving
+src/ml/weather/             weather data, models, backtests, serving, live correction, agencies' rain
+src/routing/                flood-aware road routes and the check against the 2015 records
 src/firmware/               ESP32 PlatformIO project (wearable band)
 src/rov/                    ROV serial bridge + legacy desktop console
 src/cv/                     vision worker (src/cv/vision) + face enrolment scripts

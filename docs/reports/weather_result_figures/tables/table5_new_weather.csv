@@ -1,0 +1,16 @@
+﻿Input,Variable,MAE without,MAE with,Change (95% CI),"MAE, same hour yesterday",Pinball without,Pinball with,Coverage without,Coverage with
+Trident’s real input (ECMWF IFS),Temperature (°C),0.715,0.700,-2.1% (-6.5% to +1.7%),0.888,0.2336,0.2286,82%,81%
+Trident’s real input (ECMWF IFS),Humidity (%),5.035,5.124,+1.8% (-2.2% to +5.1%),6.545,1.6814,1.7189,83%,82%
+Trident’s real input (ECMWF IFS),Rain (mm/h),0.104,0.104,not corrected,0.183,0.0483,0.0483,81%,81%
+Trident’s real input (ECMWF IFS),Wind (m/s),0.710,0.677,-4.6% (-11.0% to +1.8%),0.887,0.2240,0.2155,72%,79%
+Trident’s real input (ECMWF IFS),Pressure (hPa),0.841,0.841,not corrected,1.134,0.2722,0.2722,69%,69%
+NOAA GFS input,Temperature (°C),0.839,0.772,-8.0% (-14.3% to -1.7%),0.939,0.2828,0.2607,80%,81%
+NOAA GFS input,Humidity (%),6.109,5.016,-17.9% (-23.8% to -11.6%),6.557,2.0224,1.7591,82%,82%
+NOAA GFS input,Rain (mm/h),0.108,0.108,not corrected,0.175,0.0534,0.0534,58%,58%
+NOAA GFS input,Wind (m/s),0.859,0.744,-13.3% (-22.1% to -5.4%),0.948,0.2737,0.2406,69%,80%
+NOAA GFS input,Pressure (hPa),0.862,0.862,not corrected,1.122,0.2770,0.2770,71%,71%
+ERA5 input,Temperature (°C),0.761,0.690,-9.2% (-13.8% to -4.5%),0.709,0.2406,0.2179,75%,79%
+ERA5 input,Humidity (%),4.745,4.803,+1.2% (-0.6% to +2.7%),5.334,1.5421,1.5752,83%,80%
+ERA5 input,Rain (mm/h),0.102,0.102,not corrected,0.173,0.0482,0.0482,75%,75%
+ERA5 input,Wind (m/s),0.867,0.798,-7.9% (-17.0% to +1.7%),1.060,0.2778,0.2572,68%,79%
+ERA5 input,Pressure (hPa),0.826,0.826,not corrected,1.109,0.2640,0.2640,72%,72%

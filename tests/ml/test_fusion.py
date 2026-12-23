@@ -143,3 +143,19 @@ def test_long_stillness_with_raised_hr_is_crush_without_impact():
     eng = FusionEngine.from_config()
     still = [(_frame(imu_acc_std_g=0.01, ppg_bpm=95.0), [630.0], {'hr_trust': 0.9}) for _ in range(210)]   # 315 s
     assert _run(eng, _calibrate() + still)[-1]['ml_health_state'] == 'CRUSH_ENTRAPMENT'
+
+
+def test_irregular_rhythm_is_a_notice_and_only_when_the_beats_are_clear():
+    irregular = {'rhythm': 0.95}
+
+    def last(frames):
+        return _run(FusionEngine.from_config(), frames)[-1]
+    still = [(_frame(imu_acc_std_g=0.01), rr, h) for _, rr, h in _normal(60, **irregular)]
+    out = last(still)
+    assert out['rhythm'] == 'irregular' and [n['code'] for n in out['notices']] == ['IRREGULAR_RHYTHM']
+    assert out['ml_health_state'] == 'STABLE' and out['alert_level'] == 'none'
+    assert last(still[:20])['notices'] == []                                       # not for long enough yet
+    assert last(_normal(60, **irregular))['rhythm'] == 'unclear'                   # moving
+    assert last([(v, rr, {**h, 'hr_trust': 0.2}) for v, rr, h in still])['rhythm'] == 'unclear'
+    assert last([(v, rr, {**h, 'hr_trust': None}) for v, rr, h in still])['notices']      # a chest strap has no trust score
+    assert last([(v, rr, {**h, 'rhythm': 0.05}) for v, rr, h in still])['rhythm'] == 'regular'

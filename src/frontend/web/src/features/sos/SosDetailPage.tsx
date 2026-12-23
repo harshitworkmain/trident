@@ -13,6 +13,7 @@ import { MapView, type MapMarker } from '../../ui/MapView';
 import { Battery, Button, Chip, Empty, ErrorState, Panel, Priority, Skeleton, StateChip, StatusChip } from '../../ui/primitives';
 import { useErrorToast, useToast } from '../../ui/Toast';
 import { useAuth } from '../auth/auth';
+import { RoutePanel, useRouteLayers, useSosRoute } from './RoutePanel';
 import { SosFlags } from './SosFlags';
 
 type PendingAction = { kind: 'status'; status: SosStatus; note?: string } | { kind: 'assign'; team: Team };
@@ -47,6 +48,11 @@ export default function SosDetailPage() {
   const [linkBusy, setLinkBusy] = useState<'confirm' | 'remove' | null>(null);
 
   const d = q.data;
+  const route = useSosRoute(ref, d);
+  const choosing = !!d && can('sos.assign') && ['pending', 'triaged', 'assigned'].includes(d.status);
+  const times = useAsync(() => (choosing ? api.teamTimes(ref) : Promise.resolve([])), [ref, choosing]);
+  const minutesOf = (id: Team['id']) => times.data?.find((t) => String(t.team_id) === String(id))?.minutes;
+  const layers = useRouteLayers(route.data);
 
   // Live: when the WebSocket reports a newer version, refetch the full record (history/notes are not in the delta).
   const lastVersion = useRef(0);
@@ -111,8 +117,8 @@ export default function SosDetailPage() {
     const team = teams.find((t) => String(t.id) === String(d.assigned_team?.id));
     const base = team ? teamLatLng(team) : null;
     if (team && base) m.push({ id: String(team.id), kind: 'team', lat: base.lat, lng: base.lng, tone: 'info', label: team.name });
-    return m;
-  }, [d, devices, teams]);
+    return [...m, ...layers.markers];
+  }, [d, devices, teams, layers]);
 
   if (q.loading && !d) return <div className="page"><Skeleton rows={10} /></div>;
   if (q.error && !d) {
@@ -127,7 +133,7 @@ export default function SosDetailPage() {
 
   const transitions = allowedTransitions(d.status);
   const canStatus = can('sos.status', d);
-  const canAssign = can('sos.assign') && ['pending', 'triaged', 'assigned'].includes(d.status);
+  const canAssign = choosing;
   // The live store's copy is fresher; linked_device (same shape as GET /devices) fills the gap until it loads.
   const dev = (d.device_id ? devices[d.device_id] : undefined) ?? d.linked_device ?? null;
   const verified = d.device_verified === true;
@@ -185,9 +191,11 @@ export default function SosDetailPage() {
             </dl>
           </Panel>
 
-          <Panel title="Location" bodyClass="panel-body--flush map-body map-body--sm">
-            {markers.length ? <MapView markers={markers} fitKey={d.reference_id} label={`Location of ${d.reference_id}`} /> : <Empty title="No coordinates">The caller did not share a location. Use the address.</Empty>}
+          <Panel title="Location" bodyClass={`panel-body--flush map-body ${route.data ? 'map-body--route' : 'map-body--sm'}`}>
+            {markers.length ? <MapView markers={markers} tracks={layers.tracks} fitKey={`${d.reference_id}:${route.data?.exit.to ?? ''}:${route.data?.approach ? 'team' : ''}`} label={`Location of ${d.reference_id}`} /> : <Empty title="No coordinates">The caller did not share a location. Use the address.</Empty>}
           </Panel>
+
+          <RoutePanel q={route} now={now} />
 
           <Panel title="Notes" count={notes.length}>
             {can('sos.note') && (
@@ -235,11 +243,12 @@ export default function SosDetailPage() {
                       <span className="field-label">{d.assigned_team ? 'Reassign team' : 'Assign team'}</span>
                       <select className="select" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
                         <option value="">Choose a team…</option>
-                        {teams.map((t) => {
+                        {[...teams].sort((a, b) => (minutesOf(a.id) ?? 1e9) - (minutesOf(b.id) ?? 1e9)).map((t) => {
+                          const min = minutesOf(t.id);
                           const full = t.current_load >= t.capacity || !t.is_available;
                           return (
                             <option key={t.id} value={String(t.id)} disabled={full || String(t.id) === String(d.assigned_team?.id)}>
-                              {t.name} · {t.current_load}/{t.capacity}{!t.is_available ? ' · unavailable' : full ? ' · full' : ''}
+                              {t.name}{min != null && ` · ${num(min)} min away`} · {t.current_load}/{t.capacity} busy{!t.is_available ? ' · unavailable' : full ? ' · full' : ''}
                             </option>
                           );
                         })}
@@ -279,16 +288,16 @@ export default function SosDetailPage() {
           </Panel>
 
           <Panel title="Linked wearable">
-            {!dev ? <p className="muted">{d.device_id ? `${d.device_id} is not registered.` : 'No band linked to this request.'}</p> : (
+            {!dev ? <p className="muted">{d.device_id ? `${d.device_id} is not registered.` : 'No wearable linked to this request.'}</p> : (
               <div className="stack">
                 <div className="row">
                   <Link to={`/wearables/${dev.device_id}`} className="mono">{dev.device_id}</Link><span className="muted">{dev.label}</span>
                   {d.device_id && (verified
-                    ? <Chip tone="ok" title="Staff confirmed this band belongs to the caller">verified</Chip>
-                    : <Chip tone="warning" title="The band ID was given with the request and has not been confirmed by staff">claimed (not verified)</Chip>)}
+                    ? <Chip tone="ok" title="Staff confirmed this wearable belongs to the caller">verified</Chip>
+                    : <Chip tone="warning" title="The wearable’s ID was given with the request and has not been confirmed by staff">claimed (not verified)</Chip>)}
                 </div>
-                <div className="row"><StateChip state={dev.state.ml_health_state} level={dev.state.alert_level} /><span className="mono muted">risk {pct(dev.state.risk)}</span></div>
-                <div className="row muted"><span className={`dot ${dev.online ? 'dot--ok' : 'dot--off'}`} />{dev.online ? 'online' : 'offline'} · seen {ago(dev.last_seen, now)} ago · <Battery volts={dev.battery_v} /></div>
+                <div className="row"><StateChip state={dev.state.ml_health_state} level={dev.state.alert_level} />{dev.state.risk !== null && <span className="mono muted">risk {pct(dev.state.risk)}</span>}</div>
+                <div className="row muted"><span className={`dot ${dev.online ? 'dot--ok' : 'dot--off'}`} />{dev.online ? 'online' : 'offline'} · seen {ago(dev.last_seen, now)} ago · <Battery volts={dev.battery_v} percent={dev.battery_pct} /></div>
                 {dev.state.evidence?.length > 0 && <ul className="evidence">{dev.state.evidence.map((e) => <li key={e}>{e}</li>)}</ul>}
                 <span className="sr-only">State: {stateLabel(dev.state.ml_health_state)}</span>
               </div>
@@ -296,9 +305,9 @@ export default function SosDetailPage() {
             {canLink && d.device_id && (
               <div className="action-row link-actions">
                 <Button size="sm" icon={<Link2 />} busy={linkBusy === 'confirm'} disabled={!!linkBusy} onClick={() => void linkDevice(d.device_id!)}
-                  title="Confirm that this band belongs to the caller (e.g. after a call back)">Confirm wearable link</Button>
+                  title="Confirm that this wearable belongs to the caller (e.g. after a call back)">Confirm wearable link</Button>
                 <Button size="sm" variant="ghost" icon={<Link2Off />} busy={linkBusy === 'remove'} disabled={!!linkBusy} onClick={() => void linkDevice(null)}
-                  title="Unlink the band from this request">Remove link</Button>
+                  title="Unlink the wearable from this request">Remove link</Button>
               </div>
             )}
           </Panel>

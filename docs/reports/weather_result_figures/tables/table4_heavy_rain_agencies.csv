@@ -1,0 +1,21 @@
+﻿Period,Storms,When,Source,Happened,Forecast,Caught,Hit rate,False alarm ratio,CSI
+Test year,3,Next 24 hours,ECMWF,35,0,0,0%,–,0.00
+Test year,3,Next 24 hours,NOAA GFS,35,10,7,20%,30%,0.18
+Test year,3,Next 24 hours,DWD ICON,35,6,3,9%,50%,0.08
+Test year,3,Next 24 hours,Rule: watch or warning,35,16,10,29%,38%,0.24
+Test year,3,Next 24 hours,Rule: warning,35,0,0,0%,–,0.00
+Test year,3,25 to 48 hours ahead,ECMWF,35,4,2,6%,50%,0.05
+Test year,3,25 to 48 hours ahead,NOAA GFS,35,12,4,11%,67%,0.09
+Test year,3,25 to 48 hours ahead,DWD ICON,35,0,0,0%,–,0.00
+Test year,3,25 to 48 hours ahead,Rule: watch or warning,35,16,6,17%,62%,0.13
+Test year,3,25 to 48 hours ahead,Rule: warning,35,4,2,6%,50%,0.05
+25 Jan 2024 to 21 Dec 2026,5,Next 24 hours,ECMWF,52,9,7,13%,22%,0.13
+25 Jan 2024 to 21 Dec 2026,5,Next 24 hours,NOAA GFS,52,21,15,29%,29%,0.26
+25 Jan 2024 to 21 Dec 2026,5,Next 24 hours,DWD ICON,52,21,12,23%,43%,0.20
+25 Jan 2024 to 21 Dec 2026,5,Next 24 hours,Rule: watch or warning,52,33,19,37%,42%,0.29
+25 Jan 2024 to 21 Dec 2026,5,Next 24 hours,Rule: warning,52,13,9,17%,31%,0.16
+25 Jan 2024 to 21 Dec 2026,5,25 to 48 hours ahead,ECMWF,52,23,11,21%,52%,0.17
+25 Jan 2024 to 21 Dec 2026,5,25 to 48 hours ahead,NOAA GFS,52,19,4,8%,79%,0.06
+25 Jan 2024 to 21 Dec 2026,5,25 to 48 hours ahead,DWD ICON,52,11,6,12%,45%,0.11
+25 Jan 2024 to 21 Dec 2026,5,25 to 48 hours ahead,Rule: watch or warning,52,42,15,29%,64%,0.19
+25 Jan 2024 to 21 Dec 2026,5,25 to 48 hours ahead,Rule: warning,52,20,8,15%,60%,0.12

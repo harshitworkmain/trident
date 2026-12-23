@@ -101,7 +101,7 @@ export function LandingPage() {
           <ol>
             <li><span className="step-n mono">01</span><div><h3>You get a reference number</h3><p>Keep it. The tracking link shows every status change, from received to rescued.</p></div></li>
             <li><span className="step-n mono">02</span><div><h3>It is ranked within seconds</h3><p>Injuries, medical needs, elderly people, children and running out of water raise the priority. Nobody is dropped from the queue.</p></div></li>
-            <li><span className="step-n mono">03</span><div><h3>A dispatcher assigns the nearest team</h3><p>Only a team with free capacity is assigned, so two boats are not sent to one house while another waits.</p></div></li>
+            <li><span className="step-n mono">03</span><div><h3>A dispatcher assigns a team that can reach you</h3><p>Only a team with free capacity is assigned, so two boats are not sent to one house while another waits.</p></div></li>
             <li><span className="step-n mono">04</span><div><h3>The team comes to you</h3><p>Stay where you said you are, keep your phone charged and on, and signal from a terrace or window.</p></div></li>
           </ol>
         </section>
@@ -111,7 +111,7 @@ export function LandingPage() {
           <div className="about-grid">
             <div><h3>Public requests</h3><p>The form on this site, with location from your phone and an automatic priority score the dispatcher can see the reasons for.</p></div>
             <div><h3>Dispatch console</h3><p>A live queue, a map of requests, teams and underwater ROVs, and team capacity, shared by everyone in the control room.</p></div>
-            <div><h3>Wearable bands</h3><p>Worn by rescuers and evacuees. They stream heart rate, SpO₂, skin temperature and motion, and flag falls, hypothermia or a stopped heart.</p></div>
+            <div><h3>Wearables</h3><p>The TRIDENT band watches for falls, hypothermia or a stopped heart. Your own watch or strap can share its heart rate too: <Link to="/connect">connect a wearable</Link>.</p></div>
             <div><h3>48-hour forecast</h3><p>Rain, wind and pressure for Chennai with an uncertainty range, so teams are staged before the heavy rain arrives.</p></div>
           </div>
         </section>

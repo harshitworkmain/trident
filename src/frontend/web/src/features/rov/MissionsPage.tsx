@@ -94,7 +94,7 @@ function VictimRow({ v, tick, now }: { v: MissionVictim; tick: number; now: numb
           <div className="victim-state">
             <Link to={`/wearables/${dev.device_id}`} className="mono">{dev.device_id}</Link>
             <StateChip state={dev.state.ml_health_state} level={dev.state.alert_level} />
-            <span className="mono muted">risk {pct(dev.state.risk)}</span>
+            {dev.state.risk !== null && <span className="mono muted">risk {pct(dev.state.risk)}</span>}
             <span className={`dot ${dev.online ? 'dot--ok' : 'dot--off'}`} aria-hidden="true" />
             <span className="muted">{dev.online ? 'online' : `offline ${ago(dev.last_seen, now)}`}</span>
           </div>

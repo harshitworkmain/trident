@@ -91,7 +91,8 @@ model cards, and official web sources for the formats. Every number cites the fi
   weather model 1.0.0.
 - **Priority convention:** **P1 = most urgent**, P5 = least. The v1 system used the opposite direction (higher =
   more urgent), so always state the v2 convention.
-- **Tests:** 128 automated tests (49 backend, 79 ML/weather/vision), all passing as of 2026-10-31.
+- **Tests:** 128 automated tests (49 backend, 79 ML/weather/vision), all passing as of 2026-10-31. More were added in December;
+  the state on 2026-12-23 is in Appendix B §10.1.
 - **Code size:** about 18,900 lines of non-ML application code; about 6,150 lines of ML and weather code (incl. configs); 1,835 lines
   of tests (Appendix B §15).
 - **Development timeline:**
@@ -101,7 +102,8 @@ model cards, and official web sources for the formats. Every number cites the fi
   - 8-state synthetic ML engine 2026-09-18, Kaggle tournament 2026-09-25/28.
   - The 2026-10-30 audit found the synthetic approach could not be validated, which led to the v2 hybrid rebuild.
     Phases P0–P8 ran 2026-10-30/31: data, heads, fusion, platform, firmware, QA and docs.
-  - The v2 rebuild is not yet committed to git (last commit `a424e02`, 2026-09-28).
+  - v2 was committed on 2026-10-31 (`5d434b8`); the last commit before the December work is `f45f7ea` (2026-11-08).
+  - December 2026: other wearables, live weather, rescue routes, flood replay, demo control and the dispatch study (§2.7).
 
 ---
 
@@ -166,7 +168,10 @@ official source such as NDMA, TNSDMA or IMD for any casualty or damage figure. N
 - **External validation:**
   - the rhythm head on real PPG from ICU patients with atrial fibrillation (MIMIC PERform AF: window AUROC 0.987,
     subject AUROC 1.000)
-  - the fall pipeline on HIFD (84.6 % of falls reach post-impact stasis vs 6.9 % of daily activities)
+  - the fall pipeline on HIFD: 61.5 % of falls reach post-impact stasis vs 3.7 % of daily activities at the 0.72 setting fixed on
+    training-side data (84.6 % vs 6.9 % at the platform's 0.60, which was chosen by looking at HIFD, so it is not independent)
+- A **simulation of flood dispatch that uses the fall alarm's measured errors** (17 rules, Chennai's road graph; §2.7). It shows when an
+  imperfect wearable shortens waits, and when it does not.
 - **Wearable-corroborated triage and all-signals-agree automatic reallocation**, with full audit evidence.
 - **An event-preserving bounded telemetry queue and closed-loop SOS acknowledgement** on a phoneless band.
 - **Layered ROV teleoperation safety** (exclusive lease, server dead-man 120 s, bridge link-loss stop 5 s,
@@ -277,7 +282,9 @@ These figures come from the re-run on 2026-10-31 with the current fusion code; s
 
 - **Falls on HIFD:** 84.6 % of 104 fall trials reach CONCUSSIVE_STASIS, against 6.9 % of 245 daily-activity
   trials. The median latency from impact is 32.25 s. The test pads each trial with 60 s of stillness, so it is
-  semi-synthetic.
+  semi-synthetic. These figures use the 0.60 setting, which was **chosen by looking at HIFD and the held-out Capture-24 people**.
+  The independent figures are those at 0.72: 61.5 % of falls, 3.7 % of daily activities, 0.735 false alarms / 8 h.
+- **The alarm does not last:** after a fall without further movement it ends a median of 121.5 s after it starts (§2.7).
 - **The rule redesign rests on measurements:**
   - The crush rule went from 14.29 to 0.51 false alarms / 8 h on Stress-Predict (option D + E fallback).
   - The fusion fall operating point of 0.6 raised the HIFD catch rate from 61.5 % to 84.6 %.
@@ -287,7 +294,7 @@ These figures come from the re-run on 2026-10-31 with the current fusion code; s
 
 **Data and setup:**
 
-- Chennai, ERA5 via Open-Meteo, 2015-01-01 to 2026-10-24: 103,560 hourly rows with no gaps.
+- Chennai, Open-Meteo archive (ERA5 up to 2016, ECMWF IFS from 2017), 2015-01-01 to 2026-10-24: 103,560 hourly rows with no gaps.
 - Split by time: test year 2025-10-24 to 2026-10-24, with 2,905 forecast origins.
 - 78 LightGBM quantile boosters, plus a GRU(64) exported to ONNX (parity 1.4e-6), plus a blend.
 
@@ -312,6 +319,23 @@ These figures come from the re-run on 2026-10-31 with the current fusion code; s
   - flood risk: a 7-day antecedent precipitation index against climatological percentiles, 92 mm watch / 168 mm
     warning
 - **River discharge:** GloFAS v4 for the Adyar, Cooum and Kosasthalaiyar. Trend "rising" > 1.15×.
+- **Live calibration (added 2026-12-22):** quantiles are shifted by the model's own errors over the last 28 days of live
+  weather; no retraining. On weather after the training data (448 forecasts, 25 Oct - 19 Dec 2026) and Trident's real
+  input, MAE changes by −2.1 % (temperature, 0.715 → 0.700 °C), −4.6 % (wind, 0.710 → 0.677 m/s) and +1.8 % (humidity,
+  5.035 → 5.124 %); **every 95 % CI includes zero, so do not claim an improvement.** Wind coverage improves from 0.72 to
+  0.79. Rain and pressure are not corrected. **Corrected 2026-12-23:** the earlier figures (1.049 → 0.885 °C, wind 1.306 → 0.991,
+  humidity 6.295 → 5.314) used NOAA GFS, which is not Trident's input. `docs/WEATHER_MODEL.md` §7.
+- **New weather, served forecast vs "same hour yesterday"** (same 448 forecasts, mean MAE): temperature 0.700 vs 0.888 °C, humidity 5.12 vs
+  6.55 %, rain 0.104 vs 0.183 mm/h, wind 0.677 vs 0.887 m/s, pressure 0.841 vs 1.134 hPa. No heavy rain fell in this period.
+- **Weather agencies (added 2026-12-23):** ECMWF, NOAA GFS and DWD ICON rain forecasts can add a heavy-rain hazard, never lower one.
+  On the test year the rule caught 10 of 35 events for the next 24 h (6 false alarms) and 6 of 35 for 25-48 h; the model's own p90
+  caught 15 of 35 in both. Only 3 storms. The two together were not scored.
+- **Figures and tables:** `docs/reports/weather_result_figures/` (10 figures, 6 tables, captions, points to state in a paper).
+- **Rescue routes (added 2026-12-22):** team → caller → hospital on 251,760 road pieces, re-weighted by rain, ground wetness,
+  river discharge and open flood requests, checked every 30 s. The flood weighting is a terrain screening index.
+  Checked 2026-12-23 against 713 km of streets volunteers marked as flooded in December 2015 (`python -m
+  src.routing.check_floods`): AUROC **0.50**, no better than chance, so the marked streets are now part of the
+  index. Do not report it as an inundation model or claim a road-flood accuracy. `src/routing/`.
 
 ### 2.4 Platform, dispatch, firmware, ROV and CV (Appendix B)
 
@@ -341,7 +365,7 @@ Priority bands: P1 ≥ 60, P2 45–59, P3 30–44, P4 15–29, P5 < 15.
 
 **Platform:**
 
-- 64 REST routes under `/api/v1` plus WebSocket topics.
+- 83 REST routes under `/api/v1` plus WebSocket topics (64 at the October release).
 - JWT access tokens of 15 min, refresh tokens of 7 days with rotation and reuse detection.
 - RBAC: admin > dispatcher > responder > viewer.
 - DB-lease scheduler; idempotency namespaced by channel; optimistic locking; SQLite WAL with `BEGIN IMMEDIATE`.
@@ -373,7 +397,7 @@ Priority bands: P1 ≥ 60, P2 45–59, P3 30–44, P4 15–29, P5 < 15.
 
 **QA:**
 
-- 128 tests.
+- 128 tests at the October release; the December state is in Appendix B §10.1.
 - Security review of 52 endpoints × 5 roles; fixed 2 high and 5 medium issues.
 - Load and failure testing: 20 devices × 5 min, a 20-min soak, kill -9; 12 defects fixed.
 - Accessibility: axe serious issues went from 4 to 0.
@@ -383,11 +407,22 @@ Priority bands: P1 ≥ 60, P2 45–59, P3 30–44, P4 15–29, P5 < 15.
 
 - Brier score
 - calibrated AUPRC (only the uncalibrated tournament AUPRC exists)
-- sensitivity of the rule-only states
+- sensitivity of the rule-only states (cardiac arrest, blood-loss shock, crush, hypothermia). Since 2026-12-23 injected
+  signals show that each rule reacts (`docs/reports/DEMO_SCENARIOS.md`); that is a logic test, not sensitivity
 - any on-band evaluation
-- CV mAP or recall in water
+- the effect of the wearable or of any dispatch rule on real rescues. §2.7 is a simulation with assumed demand; only the fall alarm's
+  errors are measured
+- survival or harm: only waiting times were simulated
+- CV mAP or recall in water. The ROV camera part (YOLOv8n person detection, Haar + LBPH face recognition, pinhole distance;
+  Appendix B §8) needs `ultralytics` and `opencv-contrib-python`. They were left out on the demo PC because no ROV hardware is
+  used, so the December 2026 demo runs do not cover it. Describe it in a paper as implemented, with accuracy not measured;
+  before claiming more, install both, enrol consenting people and measure detection and recognition on water footage
 - face-recognition FAR/FRR
 - weather CRPS and per-season skill
+- weather model and agencies' forecasts combined for heavy rain
+- accuracy of the road-flood estimate after the 2015 streets were added (the terrain part alone: AUROC 0.50)
+- any consumer wearable (WHOOP, Fitbit, Galaxy Watch, strap, oximeter): only simulated devices were connected
+- real arrival times against the driving-time estimates
 - load-test latency percentiles
 - battery life
 - ROV specs
@@ -404,6 +439,26 @@ Priority bands: P1 ≥ 60, P2 45–59, P3 30–44, P4 15–29, P5 < 15.
 - **Fall sensitivity** depends on the definition: 0.614 per window, 0.727 per fall trial.
 - **The replay numbers** in §2.2 were re-run on 2026-10-31 with the current fusion code. If they differ from an
   older copy, use §2.2.
+
+### 2.7 Dispatch study (simulation, 2026-12-23)
+
+Full tables, set-up and limits: `docs/DISPATCH_STUDY.md`. The paper on it is a draft, not submitted or accepted.
+
+| Finding | Number |
+|---|---|
+| Fall alarm on people it had not seen (0.72) | 61.5 % of 104 acted falls; 0.735 false alarms / 8 h over 1,403 h |
+| A plain 6 g impact limit with the same stillness rule | 80.8 % of falls; 0.701 false alarms / 8 h |
+| How long the fall alarm lasts | median 121.5 s |
+| Held alarm under the platform's score order, mean wait | −2.2 min for all critical people (1.7–2.8), −9.4 min for critical wearers, +1.0 min for critical people without a device |
+| Orders that use distance, without a wearable | −18.1 min (class, then nearest) to −22.2 min (driving time and score) |
+| Held alarm added to those orders, even demand | at most 0.1 min for all critical people; a perfect wearable adds no more |
+| Request rate doubled for six hours | critical wearers −7.8 min even under the combined order (−69.1 min under the score order) |
+| Moving a team on any critical alarm | 58 % of moves went to someone who was not critical |
+| Extreme-case automatic move | 3 moves in 1,000 simulated days |
+
+**Rules for claims.** Say "in simulation". Only the fall errors are measured; the other emergencies are assumed to be caught 70 % of the time.
+Do not say that lives are saved, that a limit is better than the model in the field, or that the platform already serves requests by distance:
+the changes the study suggests are **not built**.
 
 ---
 
@@ -811,11 +866,12 @@ goes where**.
 | # | Paper | Venue options (check the current CFP and scope) | Core content |
 |---|---|---|---|
 | P-1 | Hybrid wearable distress detection (emulator-anchored training, 5 calibrated heads, rule fusion, 1,505 h replay, external tests) | IEEE Sensors Journal (8 pages, graphical abstract required), IEEE Access, IEEE JBHI; Springer *Neural Computing and Applications* or *JAIHC* (12-page limit) | Appendix C §1–§10, §13–§14 |
-| P-2 | Corroborated triage and automatic reallocation for flood dispatch (system plus policy evaluation) | Springer *Natural Hazards*; IEEE GHTC / TENCON / INDICON; *International Journal of Disaster Risk Reduction* (Elsevier; check the format separately) | Appendix B §2, §5, §11; Appendix C §11.6–11.7 |
+| P-2 (**drafted 2026-12-23, not submitted**; journal version for *Natural Hazards*, conference version for TENCON) | When an imperfect wearable helps flood-rescue dispatch: measured fall-alarm errors in a dispatch simulation (§2.7) | Springer *Natural Hazards*; IEEE GHTC / TENCON / INDICON; *International Journal of Disaster Risk Reduction* (Elsevier; check the format separately) | Appendix B §2, §5, §11; Appendix C §11.6–11.7 |
 | P-3 | Calibrated 48 h multi-variable probabilistic forecasting for Chennai | IEEE conference (e.g. IGARSS, INDICON), Springer *Natural Hazards* / *Theoretical and Applied Climatology* | Appendix C §11 |
 | P-4 | Full system paper: TRIDENT architecture, resilience and QA | IEEE conference (ICCCNT, COMSNETS demo track, GHTC), Springer LNCS proceedings | Parts 1–2; Appendix B |
 
-**Avoid self-plagiarism and duplicate publication.** Each paper needs its own primary contribution. IEEE Access
+**Avoid self-plagiarism and duplicate publication.** The two P-2 versions report the same study, so do not have both under review
+at once without telling the editors. Each paper needs its own primary contribution. IEEE Access
 accepts extended conference papers only if similarity is below 35 %.
 
 ### 5.2 IEEE paper template mapped to P-1 (adapt for P-2–P-4)
@@ -849,8 +905,8 @@ Tier-2 state machine combines head outputs with raw signals into eight states, e
 hysteresis, signal-quality gating and an evidence list. Its rule thresholds were chosen on 1,505 hours of real
 daily-life replay, including 1,403 hours from held-out people. On unseen subjects, macro-F1 ranged from 0.768 to
 0.935, and calibration error after calibration was at most 0.011. Externally, the rhythm head reached a window
-AUROC of 0.987 on photoplethysmography from intensive-care patients with atrial fibrillation, and 84.6 % of
-falls in an independent wrist dataset reached post-impact stasis, against 6.9 % of daily activities.
+AUROC of 0.987 on photoplethysmography from intensive-care patients with atrial fibrillation, and at a
+threshold fixed before the test 61.5 % of falls in an independent wrist dataset reached post-impact stasis, against 3.7 % of daily activities.
 Critical-state false alarms were at most 0.67 per eight hours on three of five daily-life datasets. We report
 remaining limitations, including rule states without positive data and the pending validation on the band itself.
 
@@ -923,7 +979,7 @@ remaining limitations, including rule states without positive data and the pendi
 | **3 Technical Specification** | Hardware specs (B §3.1–3.3, ROV B §4.1 + **[TO FILL]**); software stack (B §1.2); frame contract (C §3); API (B §6); performance targets | B, C | Table: BOM; Table: sampling rates; Table: frame fields; Table: API summary |
 | **4 Design Approach and Details** | 4.1 Design approach / methods: architecture (B §1–2), firmware (B §3), ML pipeline (C §2–§9), weather (C §11), CV (C §12), backend algorithms (B §5), frontend (B §7). 4.2 Codes and standards (§5.9). 4.3 Constraints, alternatives and trade-offs (§5.10) | B, C | Fig.: architecture; Fig.: band block diagram + CAD (`assets/images/cad/*`); Fig.: FreeRTOS task diagram; Fig.: ML pipeline; Fig.: fusion state diagram; Fig.: SOS sequence; Fig.: ROV control path; Fig.: console screenshots (`assets/images/console-*.png`) |
 | **5 Schedule, Tasks and Milestones** | Gantt chart from the iteration log (CTX §4) and the git dates (§0.3); team task split **[TO FILL]** | CTX §4 | Gantt chart |
-| **6 Project Demonstration** | Demo script: public SOS, offline submit, SMS test, simulator wearables (`python -m src.backend.app.tools.simulate --with-sos`), fall → stasis alert, auto-dispatch, capacity banner and extreme case, ROV deploy, manual control, dead-man, vision feed, weather and analytics | GETTING_STARTED §7, USER_GUIDE | Screenshots; `assets/videos/*.mp4` |
+| **6 Project Demonstration** | Demo script: public SOS, offline submit, SMS test, Demo control page or `python -m src.backend.app.tools.demo` (43 scenarios with pass or fail, `docs/reports/DEMO_SCENARIOS.md`), fall → stasis alert, auto-dispatch, capacity banner and extreme case, ROV deploy, manual control, dead-man, vision feed, weather and analytics | GETTING_STARTED §7, USER_GUIDE | Screenshots; `assets/videos/*.mp4` |
 | **7 Cost Analysis / Result and Discussion** | 7.1 Cost: BOM spreadsheet (2,388, partial) + missing parts **[TO FILL]**; hosting (free tier / Oracle Always Free). 7.2 Results: Part 2 tables. 7.3 Discussion: C §13, Part 2.5 | Part 2 | Tables I–V from Part 2; plots: fall operating points, weather skill vs horizon, MIMIC ROC, confusion matrices (regenerate from the reports) |
 | **8 Summary** | Conclusions; future work (RESILIENCE Part II priorities P1–P3) | B §12 | – |
 | References | IEEE numbered | Part 6.1 | – |
@@ -1121,7 +1177,11 @@ have not read.
 | Asset | Path | Use |
 |---|---|---|
 | Logo | `assets/images/TRIDENT_logo.png` | Title pages, posters |
-| Console screenshots (v2) | `assets/images/console-operations.png`, `console-rov-missions.png`, `console-wearable.png`, `console-weather.png`, `console-public.png` | Reports, papers (P-2, P-4), posters |
+| Console screenshots (2026-12-23) | `assets/images/console-operations.png`, `console-request.png` (request with rescue route), `console-replay.png` (2023 flood), `console-wearables.png`, `console-wearable.png`, `console-connect.png`, `console-weather.png`, `console-analytics.png`, `console-public.png`, `console-tracking.png`, `console-demo.png` (Demo control with scenario results). Demo requests and recorded signals, no real people | Reports, papers (P-2, P-4), posters |
+| ROV missions screenshot (2026-10-31) | `assets/images/console-rov-missions.png` | Older look (no Flood replay in the menu); shows the camera detections |
+| Wearable result figures | `docs/reports/result_figures/` (17 figures, 6 tables) | Wearable paper, results chapter |
+| Weather result figures | `docs/reports/weather_result_figures/` (10 figures, 6 tables) | Weather paper, results chapter |
+| Dispatch study figures (9 journal, 3 conference) | Kept with the paper files, not in this repository | Paper P-2 |
 | Band CAD | `assets/images/cad/wearable-*.jpg` (isometric, exploded, PCB, side; line-diagram versions for patents) | Hardware chapter, patent Fig. 2 |
 | ROV CAD and CFD | `assets/images/cad/rov-isometric-view.jpg`, `assets/images/cfd.jpg` | ROV section |
 | Band logic (v1) | `assets/images/architecture.png` | Redraw for v2 (50 Hz, new sensors) |
@@ -1129,7 +1189,7 @@ have not read.
 | Videos | `assets/videos/wearable-demo.mp4`, `Wearable-cad.mp4`, `finalrov.mp4` | Demo (keep private until filing) |
 | **Do not use as evidence** | `assets/images/infog-*.png`, `band_ai_img.jpg` (AI-generated, garbled specs) | Concept art at most |
 | Diagrams to draw | Architecture (`docs/ARCHITECTURE.md` mermaid), fusion states, SOS sequence, FreeRTOS tasks, ML pipeline, Gantt | – |
-| Plots to generate | Fall operating-point trade-off (C §9.6), weather skill vs horizon (C §11.3), MIMIC ROC (AF-R JSON), reliability diagrams (`metrics.json`), confusion matrices | – |
+| Plots to generate | MIMIC ROC (AF-R JSON). The others are done: see the two result-figure folders above | – |
 
 ### 6.3 Where the truth lives (to re-check numbers)
 
@@ -1138,9 +1198,12 @@ have not read.
 | Final head metrics | `docs/reports/WEARABLE_FINAL_MODELS.md`, `models/wearable/<head>/2.0.0/card.md` |
 | Tournament | `docs/reports/MODEL_TOURNAMENT_RESULTS.md` |
 | Replay | `docs/reports/WEARABLE_FUSION_REPLAY.md` |
+| Demo scenarios (logic, not accuracy) | `docs/reports/DEMO_SCENARIOS.md` |
+| Dispatch study (simulation) | `docs/DISPATCH_STUDY.md` |
 | AF external test | `docs/reports/WEARABLE_RHYTHM_PPG_AF_TEST.md` |
 | Data | `docs/reports/WEARABLE_DATA_REPORT.md` |
-| Weather | `docs/WEATHER_MODEL.md`, `models/weather/1.0.0/card.md` |
+| Weather | `docs/WEATHER_MODEL.md`, `models/weather/1.0.0/card.md`, `docs/reports/weather_result_figures/README.md` |
+| Wearable figures and caveats | `docs/reports/result_figures/README.md` |
 | Fusion rules | `src/ml/wearable/config/fusion.yaml` |
 | Platform constants | `src/backend/app/services/*.py`, `config.py` |
 | Firmware constants | `src/firmware/include/config.h` |
@@ -1269,6 +1332,8 @@ Deployment shape today: **single-node monolith** (FastAPI + SQLite, in-process M
 8. Alert opening: one open/acked alert per (device, state); linked to the most urgent open **verified** SOS naming the device.
 9. Liveness job every 15 s: device offline after 30 s; if last state not in {STABLE, UNKNOWN} → `LOST_CONTACT` alert (risk 0.9, evidence "last seen N s ago in STATE", "last risk x").
 10. Retention job (6 h): deletes `telemetry_frames` older than 7 days (state transitions and alerts kept as "clinical record"); purges refresh tokens expired >1 day and idempotency keys >48 h; prunes ROV samples >48 h.
+
+11. **Other wearables** (added 2026-12-22, `docs/ANY_WEARABLE.md`): devices of kind `open` post timestamped samples (`trident.open/1`) to `POST /telemetry/open`, from the `/connect` web page (Web Bluetooth heart rate and oximeter services, phone GPS, SOS) or any client. `src/ml/wearable/open_format.py` bins them into the same 1.5 s frames; `serving/open_runtime.py` runs a check only when its inputs arrive, else the state is `NOT_ASSESSED` or `LIMITED`, never `STABLE`. Stress and shock stay band-only. Fitbits without live sharing: heart rate through the Google Health API, delayed. Tested with simulated devices only; no accuracy result exists for other makes.
 
 #### 2.3 ROV control path (`src/backend/app/services/rov.py`, `src/rov/bridge.py`)
 
@@ -1399,7 +1464,8 @@ Non-blocking, updated every 100 ms from the fast task; priority order (higher ow
 | `assets/images/infog-wearable.png` | Wearable infographic (AI-generated, garbled) |
 | `assets/images/band_ai_img.jpg` | Band image (AI) |
 | `assets/images/dashboard-photo.jpg`, `wearable-live-telemetry-data.png` | v1 dashboard photo, v1 live telemetry screenshot |
-| `assets/images/console-operations.png`, `console-public.png`, `console-rov-missions.png`, `console-wearable.png`, `console-weather.png` | v2 console screenshots (2026-10-31) |
+| `assets/images/console-operations.png`, `console-public.png`, `console-rov-missions.png`, `console-wearable.png`, `console-weather.png` | v2 console screenshots (2026-12-23; `console-rov-missions.png` 2026-10-31) |
+| `assets/images/console-request.png`, `console-replay.png`, `console-wearables.png`, `console-connect.png`, `console-analytics.png`, `console-tracking.png` | Further console screenshots (2026-12-23) |
 | `assets/images/team-photo.jpg` | Team photo (6 people with ROV prototype; PVC-pipe frame, white thruster pods) |
 | `assets/images/TRIDENT_logo.png` | Logo |
 | `assets/videos/wearable-demo.mp4` (10.7 MB), `Wearable-cad.mp4` (5.6 MB, CAD flythrough), `finalrov.mp4` (47.9 MB, "ROV Field Deployment") | Videos |
@@ -1484,7 +1550,7 @@ Open (non-final) request created in last **2 h** with same phone, or within **10
 
 - Runs every 10 s; considers `pending`/`triaged`; auto-assigns only priority ≤ `auto_assign_max_priority = 2` (P1, P2) and non-duplicates.
 - Order: `(priority asc, priority_score desc, created_at asc)` — "P1 before P2, higher score first, then first come".
-- Team choice: available teams with `current_load < capacity`; key = (AUTO_DEPLOY first **only for P1**, relative load `round(load/capacity, 2)`, straight-line degree distance). Flush after each assignment so next request sees new load. Event actor `auto-dispatch`.
+- Team choice: available teams with `current_load < capacity`; lowest expected arrival = driving time on the flood-aware roads + 60 min x relative load - 15 min for AUTO_DEPLOY teams on P1 (`services/dispatch.py`, 2026-12-23; both constants are judgement). Without a road map: AUTO_DEPLOY first for P1, relative load, straight-line distance. Flush after each assignment so next request sees new load. Event actor `auto-dispatch`.
 
 #### 5.4 Capacity states and suggestions (`sos._capacity`)
 
@@ -1541,7 +1607,8 @@ Donor: an `assigned` (not en route) request with priority ≥ **4** (P4/P5), cho
 | `sos_auto_triage` | 10 s | 3 s | re-score + auto-dispatch P1–P2 |
 | `alert_escalation` | 30 s | 1 s | flag open alerts unacked >120 s |
 | `rov_simulation` | 1 s | 1 s | ROV tick, dead-man, 1 Hz track |
-| `weather_refresh` | 30 min | 2 s | Open-Meteo + forecast |
+| `weather_refresh` | 15 min (2 min offline) | 2 s | Open-Meteo + live calibration + forecast |
+| `rescue_routes` | 30 s | 8 s | re-route open SOS when conditions change |
 | `public_data` | 3 h | 5 s | GloFAS river discharge |
 | `retention` | 6 h | 60 s | frames >7 d, tokens, idempotency >48 h, ROV samples >48 h |
 
@@ -1624,7 +1691,7 @@ Device online, `last_seen` older than **30 s**, and state ∉ {STABLE, UNKNOWN} 
 #### 5.17 SMS format and parser (`services/sms.py`)
 
 - Compact format: `SOS <lat>,<lng> P<people> I<injured> T<type> <note>`, ≤160 chars (example `SOS 13.0120,80.2410 P3 I1 Tflood elderly, ground floor flooded`).
-- Parser: strips leading `sos`; coordinates regex `(-?\d{1,2}\.\d{2,})\s*[, ]\s*(-?\d{1,3}\.\d{2,})` validated to ranges; field regex `\b([pit])\s*[:=]?\s*([a-z0-9-]+)` case-insensitive (so `p 2`, `P:2` work); people clamped 1–500, injured ≤500 and ≤ people; type ∈ {flood, tsunami, dam-breach, storm, water-level-rising, coastal-erosion, medical, other}, bare type word in note also counts; vulnerability keywords: elderly/old→elderly, child/children/baby→children, pregnant, disabled/wheelchair→disabled, medical/injured/bleeding/diabetic→medical; note ≤500 chars.
+- Parser: strips leading `sos`; coordinates regex `(-?\d{1,2}\.\d{2,})\s*[, ]\s*(-?\d{1,3}\.\d{2,})` validated to ranges; fields `P<number>`, `I<number>`, `T<known type>` case-insensitive (so `p 2`, `P:2` work), first of each only; every other word stays in the note (fixed 2026-12-23: words starting with p, i or t used to be dropped); people clamped 1–500, injured ≤500 and ≤ people; type ∈ {flood, tsunami, dam-breach, storm, water-level-rising, coastal-erosion, medical, other}, bare type word in note also counts; vulnerability keywords: elderly/old→elderly, child/children/baby→children, pregnant, disabled/wheelchair→disabled, medical/injured/bleeding/diabetic→medical; note ≤500 chars.
 - Request built with name `SMS <last4>`, food/water `adequate` (unknown, not scored up), city `Unknown (SMS)`, address = note or "Sent by SMS, no address given"; device link never verified.
 - Reply ≤300 chars: `TRIDENT: request SOS-XXXXXX received, priority Pn. [Send your location as SOS <lat>,<lng> if you can.] Track: {public_url}/track/{ref}?token=…`.
 - Webhook off (503) unless `TRIDENT_SMS_SECRET` set; admin `POST /sms/test` works without a gateway. Gateway plan: Android phone with SMS-gateway app (sms-gate.app) or provider (MSG91, Twilio, Gupshup, Exotel).
@@ -1651,13 +1718,17 @@ Rivers Adyar (13.005, 80.205), Cooum (13.072, 80.240), Kosasthalaiyar (13.215, 8
 
 All live from DB: summary, timeseries (metrics sos_created/sos_resolved/alerts/telemetry_frames/state_changes; buckets minute/hour/day), breakdown (type/status/priority), response-times (p50/p90/p95 by priority), sensors (last 10 min frames: rate (expected 0.67 Hz), signal availability PPG/SpO2/EDA/temp/IMU/GPS, 24 h state share, battery), performance (alert ack p50/p90, ROV transit, team utilisation), geo (SOS density grid `cell=0.01°` "~1 km", devices, teams, ROVs, rivers), models (registry cards, replay false alarms, MIMIC PERform AF, weather backtest).
 
+#### 5.21b Demo scenarios (`demo/`, `services/demo.py`, `tools/demo.py`; added 2026-12-23)
+
+43 scenarios: 5 health states from unchanged recordings, 9 with injected signals, 5 that must not alarm, 7 for requests, 6 for dispatch, 7 for faults and 4 for weather and past floods. The laboratory is an HTTP client with device keys and the public form, so the platform cannot tell its wearers from real ones. A band's clock can run at 4× or 10× (the rules use band time); server waits stay real. Injected beats are intervals with 1.5 % spread, judged by the heart-rate-trust and rhythm models like any others. **Finding:** the shock rule needs 60 s of trusted heart rate, so noisy beats can keep it silent (with one person's noisy recorded gaps kept, it fired for 1 of 3 people; with clean beats for 3 of 3). **Fixed:** a band whose body sensors all died was shown as STABLE; after 30 s it is now NOT_ASSESSED. "End demo" deletes only `DEMO-%` devices and requests sent with the laboratory's idempotency key.
+
 #### 5.22 Simulator (`tools/simulate.py`, GETTING_STARTED §7)
 
 Registers `W-DALIA-01`, `W-DALIA-02`, `W-WESAD-01`, `W-FALL-01` (rotates keys if existing); streams PPG-DaLiA, WESAD stress session, HIFD fall + stillness through `/api/v1/telemetry` (same auth path); options `--speed 1.0`, `--batch 2`, `--with-sos` (3 public SOS, 2 linked). Loops sessions as new boots.
 
 ---
 
-### 6. API reference (64 routes under `/api/v1` + 5 outside) (`src/backend/app/api/routes.py`, `main.py`)
+### 6. API reference (83 routes under `/api/v1` + 5 outside) (`src/backend/app/api/routes.py`, `main.py`)
 
 Role column = minimum role; "staff" = any signed-in role.
 
@@ -1683,9 +1754,17 @@ Role column = minimum role; "staff" = any signed-in role.
 | GET | /dispatch/capacity | staff |
 | POST | /sms/inbound | `X-SMS-Secret` (SMS bucket) |
 | POST | /sms/test | admin |
+| GET | /demo, /demo/options | admin, 404 in production |
+| POST, PATCH, DELETE | /demo/wearers[/{id}] | admin, 404 in production |
+| POST | /demo/requests, /demo/teams, /demo/end | admin, 404 in production |
+| POST, DELETE | /demo/scenarios | admin, 404 in production |
 | GET | /teams | staff |
 | PATCH | /teams/{id} | dispatcher |
 | POST | /telemetry | `X-Device-Key` |
+| POST | /telemetry/open | `X-Device-Key` (kind `open`) |
+| GET | /telemetry/open/me | `X-Device-Key` (kind `open`) |
+| POST | /telemetry/open/google/start, /telemetry/open/google/finish | `X-Device-Key` (kind `open`) |
+| DELETE | /telemetry/open/google | `X-Device-Key` (kind `open`) |
 | GET | /devices | staff |
 | POST | /devices | admin |
 | POST | /devices/{id}/rotate-key | admin |
@@ -1735,22 +1814,24 @@ QA count at QA time: "52 endpoints × 5 roles" (context log) — the route count
 
 #### 7.1 Routes (`src/frontend/web/src/App.tsx`)
 
-Public: `/` landing, `/sos` request-help form, `/track/:ref` tracking, `/login`. Staff (RequireAuth + StaffLayout, lazy-loaded): `/ops`, `/sos/:ref`, `/wearables`, `/wearables/:id`, `/weather`, `/analytics`, `/rov`, `/missions`, `/admin` (admin only). `/dashboard` → `/ops`; `*` NotFound.
+Public: `/` landing, `/sos` request-help form, `/track/:ref` tracking (with estimated arrival), `/connect` share your own wearable, `/login`. Staff (RequireAuth + StaffLayout, lazy-loaded): `/ops`, `/sos/:ref`, `/wearables`, `/wearables/:id`, `/weather`, `/replay` (past floods), `/analytics`, `/rov`, `/missions`, `/demo` and `/admin` (admin only). `/dashboard` → `/ops`; `*` NotFound.
 
 Source structure: `api/` (types, client with single-flight refresh, live WebSocket store), `lib/` (format, permissions role matrix, SOS state machine and fusion labels, hooks, motion), `ui/` (primitives, DataTable, Dialog, Toast, uPlot charts + Sparkline, Leaflet MapView, KeyReveal, effects, ErrorBoundary), `features/` (public, auth, shell, ops incl. CapacityBanner/TeamsPanel, sos incl. SosQueue/SosFlags, alerts, wearables, rov incl. VisionFeed, weather incl. WeatherStrip, analytics tabs, admin), `mock/` (VITE_MOCK only).
 
 #### 7.2 Per-role features (`docs/USER_GUIDE.md` §4–13)
 
 - **Public:** 4-step form (what & where with "Use my location"; who is there incl. vulnerable groups; food & water; contact + optional band ID e.g. `TRD-W00`); answers saved locally; confirmation shows reference, tracking link, priority; helplines 112, 1070, 1913; tracking by link or reference + code; "Track SOS-…" for last request.
-- **Dispatcher (Ops page):** weather strip, KPIs (open requests, open P1, open alerts, free teams, wearables online/critical, mean request→on-scene time), capacity banner, SOS queue (sorted P1 first, then score, then oldest; filters Open/Pending/All; search; flags SMS / Wearable SOS / Awaiting resources / waiting N min (amber for P1/P2 after 15 min) / possible duplicate), alerts panel, map (requests by priority, wearables, team bases, ROVs; layer toggles). SOS detail: request facts, location map, notes, next-step "Mark …" button, assign team (load e.g. `2/3`), cancel with reason, timeline, linked wearable panel (claimed vs verified; Confirm/Remove link), assignment history, 409 banner "Changed by someone else" with Re-apply/Discard.
+- **Dispatcher (Ops page):** weather strip, KPIs (open requests, open P1, open alerts, free teams, wearables online/critical, mean request→team-assigned time), capacity banner, SOS queue (sorted P1 first, then score, then oldest; filters Open/Pending/All; search; flags SMS / Wearable SOS / Awaiting resources / waiting N min (amber for P1/P2 after 15 min) / possible duplicate), alerts panel, map (requests by priority, wearables, team bases, ROVs; layer toggles). SOS detail: request facts, location map, notes, next-step "Mark …" button, assign team (load e.g. `2/3`), cancel with reason, timeline, linked wearable panel (claimed vs verified; Confirm/Remove link), assignment history, 409 banner "Changed by someone else" with Re-apply/Discard.
 - **Responder:** view all; status changes on own team's requests; notes; ack/resolve alerts; ROV STOP.
 - **Viewer:** read-only all pages except Admin.
 - **Wearables:** tiles (online, state, risk bar, HR, SpO2, skin temp, EDA 2-min trend, battery, time since last frame; filters All/Needs attention/Online/Offline); detail: vitals charts 2/5/10 min, fusion state + evidence, Tier-1 head outputs (HR trust <0.5 = unreliable), commands, state history.
 - **ROV units / missions:** fleet table, Deploy (open requests with coordinates, most urgent first), Recall, Stop, Reset, Bridge key; live cameras list with "Persons seen" badge; mission panel with map (30-min track, dashed line to goal, request, victims' bands), telemetry (stale after 5 s; battery red <20 %), camera (LIVE / STALLED after 5 s / plain video / "No camera feed" — "nothing is ever faked"), victim wearables, controls (hold-to-move buttons or W/A/S/D, R/F, L, Space; releasing or blurring sends stop; speed slider default 40 %).
-- **Weather:** current conditions (Open-Meteo or offline CSV), 24/48 h forecast p50 line with p10–p90 band, hazards (heat, heavy rain, flood risk, high wind; watch/warning), model card vs persistence.
+- **Weather:** current conditions (Open-Meteo or offline CSV), 24/48 h forecast p50 line with p10–p90 band, hazards (heat, heavy rain, flood risk, high wind; watch/warning), the rain three weather agencies expect, model card vs persistence.
+- **Flood replay** (`services/replay.py`): the 2015, 2021 and 2023 floods hour by hour. Recorded weather and river model values, live forecast, route, dispatch and health rules; callers and team actions are invented, wearable readings are recordings of other people from public datasets. A demonstration, not an accuracy test: the forecast model was trained on those years.
+- **Demo control** (admin, off in production): wearers from recordings with injected signals, cut connections and SOS presses; callers, SMS, teams off duty; 43 scenarios with pass or fail; log; "End demo" clean-up.
 - **Analytics tabs:** Overview, Sensors, Trends, Geographic, Performance, AI predictions.
 - **Admin:** users (create/role/team/deactivate → disconnect ≤30 s), teams (capacity, available), register device (key shown once, must tick "I have stored this key"), rotate key, ROV bridge/vision keys panel, SMS intake test.
-- **Keyboard:** `?`, `1–7` pages, `/` search, `j/k`, `Enter`, `a` ack oldest alert, `m` map, `Esc`, Ctrl+Enter note, WASD/R/F/L/Space ROV, arrows for analytics tabs.
+- **Keyboard:** `?`, `1–9` pages, `/` search, `j/k`, `Enter`, `a` ack oldest alert, `m` map, `Esc`, Ctrl+Enter note, WASD/R/F/L/Space ROV, arrows for analytics tabs.
 - **Accessibility:** screen-reader announcements for new P1/P2, alerts, escalations, "No free teams"; text colours ≥4.5:1; all motion disabled under `prefers-reduced-motion`; axe serious violations 4 → 0 in QA.
 
 #### 7.3 Offline PWA (`public/sw.js`, `features/public/offline.ts`, `public/manifest.webmanifest`, web README)
@@ -1812,6 +1893,11 @@ Dark "operations console": surfaces `#0d0e10/#141619/#1b1e22/#24282e`, line `#2a
 
 Backend total 49; ML total 79. Each backend module uses a fresh temporary SQLite DB; weather tests run offline.
 
+**Added in December 2026:** test_open_wearables, test_replay, test_routes, test_dispatch and test_demo (backend), test_agencies and test_open_format (ML),
+tests/routing, and more cases in test_weather and test_fusion. Run on 2026-12-23 on a PC without the training packages and datasets: **191 passed,
+5 skipped, 1 failed** (`test_streaming_equals_batched_replay` needs `wesad.parquet`); test_candidates, test_p3v2 and test_schema could not start
+(optuna and jsonschema missing). A full run in the training environment is still to do.
+
 Test count history (context log §4): 35 (P2) → 44 (P3 v2) → 61 (P5) → 98 (P6/P7) → 106 (degraded-mode wrap-up) → 108 (SOS button round) → 127 (full QA) → 128 (P8).
 
 #### 10.2 Full-ecosystem QA round (2026-10-31) (`docs/WEARABLE_ML_SUBPROJECT_CONTEXT.md` §4)
@@ -1867,7 +1953,7 @@ Sizes S <1 day, M 1–5 days, L 1–3 weeks, XL >3 weeks; priorities P1 next / P
 | Institution | **Not recorded.** (Team photo is in an auditorium; "College Lab PC" scenario in a deleted historic doc.) |
 | Guide / supervisor | **Not recorded.** |
 | Licence holder | "TRIDENT Disaster Response System", 2025 |
-| Dates | v1 uploaded 2026-01-26 (9 "Add files via upload" commits); docs/media restructure 2026-03-30; CV ("Empower") integration, Render/HF deployment 2026-07; career docs 2026-08; ESP32 telemetry integration 2026-09-10; 8-state ML engine 2026-09-18; Kaggle tournament 2026-09-25/28; v2 hybrid rebuild P0–P8 2026-10-30/31 (uncommitted in working tree: ~113 changed paths; last commit `a424e02` 2026-09-28). Iteration log starts 2026-09-17. |
+| Dates | v1 uploaded 2026-01-26 (9 "Add files via upload" commits); docs/media restructure 2026-03-30; CV ("Empower") integration, Render/HF deployment 2026-07; career docs 2026-08; ESP32 telemetry integration 2026-09-10; 8-state ML engine 2026-09-18; Kaggle tournament 2026-09-25/28; v2 hybrid rebuild P0–P8 2026-10-30/31 (committed 2026-10-31, `5d434b8`). Iteration log starts 2026-09-17. |
 | Earlier history (v1) | Flask single-file backend (`src/backend/main.py`), SQLite `trident_sos.db`, 6 tables / 63 columns / 4 FKs, 25 REST endpoints, 2,960-line single-page template with 11 Chart.js charts, additive 1–5 priority (higher = more urgent, auto-dispatch ≥4), PyTorch LSTM temperature forecast, NetworkX risk-graph demos (`src/ml/risk_analysis/network_analyzer.py` still present), PyQt6 ROV station auto-spawned for priority ≥4 with 12 s countdown; v1 firmware sent unauthenticated frames every 1.5 s to the Render URL (`docs/career/RESUME_BULLETS_*.md`, historic README). |
 | Development process | Built under phase-by-phase owner review (career notes §4; context log in Sept 2026). |
 
@@ -1876,7 +1962,7 @@ Sizes S <1 day, M 1–5 days, L 1–3 weeks, XL >3 weeks; priorities P1 next / P
 ### 14. Candidate novelty / inventive points (with evidence)
 
 1. **Wearable-corroborated, explainable triage.** 0–100 additive score with per-factor caps and human-readable reasons; a measured Tier-2 fusion state from a *verified* linked band adds the largest single contribution (+30 critical, +5 advisory, +3 offline), re-evaluated every 10 s so waiting victims who deteriorate rise automatically; claimed (unverified) band IDs are ignored until the band itself raised the SOS or a dispatcher confirms. Evidence: `triage.py`, `sos.auto_triage`, `sos.link_device`, PLATFORM_DESIGN §5, test `test_public_device_claim_is_not_trusted`.
-2. **Multi-signal-corroborated automatic resource reallocation.** Team moved without a human only when triage (P1 ≥80), physiological ML+rule state (critical, risk ≥0.85, sustained ≥60 s), environment (water-disaster type OR active weather *warning* from the quantile forecaster OR GloFAS river "rising" trend >1.15) and capacity (no free team) all agree; donor restricted to P4/P5 not en route; full evidence written to both timelines and audit. Otherwise suggestion-only with ≥2-level priority gap and atomic two-version-checked moves. Evidence: `sos._extreme`, `_auto_reallocate_if_extreme`, `_capacity`, `reallocate`; test `test_extreme_case_reallocates_automatically_only_when_everything_agrees`.
+2. **Multi-signal-corroborated automatic resource reallocation.** Team moved without a human only when triage (P1 ≥80), physiological ML+rule state (critical, risk ≥0.85, sustained ≥60 s), environment (water-disaster type OR active weather *warning* from the quantile forecaster OR GloFAS river "rising" trend >1.15) and capacity (no free team) all agree; donor restricted to P4/P5 not en route; full evidence written to both timelines and audit. Otherwise suggestion-only with ≥2-level priority gap and atomic two-version-checked moves. In simulation the rule moved a team only 3 times in 1,000 days (§2.7 of Part 2), so don't claim a measured benefit. Evidence: `sos._extreme`, `_auto_reallocate_if_extreme`, `_capacity`, `reallocate`; test `test_extreme_case_reallocates_automatically_only_when_everything_agrees`.
 3. **Offline-first multi-channel SOS intake with channel-namespaced idempotency.** Same request identity across PWA outbox retries (localStorage + Background Sync via Cache Storage mirror), SMS gateway retries (message id or content hash) and wearable SOS presses (boot + press_id); keys namespaced `sos:{source}:{key}` so one channel cannot suppress another; idempotent retries answered before rate limiting; tolerant compact SMS grammar that the offline form pre-composes. Evidence: `offline.ts`, `sms.py`, `sos.idem_key`, `routes.submit_sos`.
 4. **Event-preserving bounded telemetry queue on the band.** 320-frame RAM ring that, on overflow, evicts the oldest *routine* frame while preserving seq order and retaining event frames (SOS, fall, ≥3 g impact, immersion, geofence breach); NVS block-reserved monotonic seq (4000-number blocks) + boot_id giving globally unique (device, boot, seq) for server de-dup; SOS group replicated into every frame of every request until acknowledged so it overtakes a draining backlog; adaptive retry cap (3 s) while an SOS is pending; bad-frame isolation by bisection. Evidence: `frame.cpp`, `telemetry.cpp`, `settings.cpp`, `sos.cpp`.
 5. **Closed-loop SOS acknowledgement on a phoneless wearable.** press_id-matched server ack drives distinct audible cues (raised / still-sending reminder / received / cancelled), cancel requires a *new* 5 s hold and never closes the request server-side. Evidence: `sos.cpp`, `buzzer.cpp`, `telemetry.sos_button`.
@@ -2712,10 +2798,11 @@ Other external tests summarised in §7.2: Stress-Predict (stress), PAMAP2 (activ
 
 #### 11.1 Data
 - Site Chennai (13.0827, 80.2707), tz Asia/Kolkata, elevation 16 m.
-- Training: Open-Meteo archive API (ERA5/ERA5T reanalysis, 0.25°, ~5-day lag; `archive_lag_days: 6`), hourly
+- Training: Open-Meteo archive API (ERA5/ERA5-Land up to 2016, ECMWF IFS from 2017, compared Dec 2026; `archive_lag_days: 6`), hourly
   `temperature_2m, relative_humidity_2m, precipitation, wind_speed_10m, wind_gusts_10m, surface_pressure,
   dew_point_2m, cloud_cover`; 2015-01-01 .. 2026-10-24, **103,560 h, no gaps**; cache ~1.7 MB parquet.
-- Live: Open-Meteo forecast API (`past_days=N&forecast_days=1`, trimmed to current hour = model analysis, not station).
+- Live: Open-Meteo forecast API (`past_days=N&forecast_days=1`, trimmed to current hour = model analysis, not
+  station). For Chennai it equals the archive hour by hour (883 h compared, Dec 2026).
 - Offline fallback: Meteostat hourly CSV (km/h → m/s; sea-level → surface pressure at 0.12 hPa/m × 16 m).
 - Gaps ≤ 6 h interpolated; missing rain = 0. Network failures never raise.
 
@@ -2809,6 +2896,21 @@ pres: 1–3 0.2829 / 0.2625 / 0.5794 / 0.0926 / 0.0949 / **0.0915** (0.287, 0.78
 | 24 h ≥ 64.5 mm, next 25–48 h | rain24 p90 | 35 | 24 | 15 | 0.43 | 0.38 | 0.34 |
 | 24 h ≥ 64.5 mm (any) | p50 / sum of hourly p50 | 35 | 0 | 0 | 0.00 | – | 0.00 |
 
+#### 11.5b Weather after the training data and the live correction (2026-12-23)
+
+Forecasts every 3 h from 25 Oct 2026, mean over 1–48 h, MAE without → with the live correction (95 % CI of the change):
+
+| Input | Temperature °C | Humidity % | Wind m/s |
+|---|---|---|---|
+| Trident's real input (ECMWF IFS, 448) | 0.715 → 0.700 (−6.5 to +1.7 %) | 5.035 → 5.124 (−2.2 to +5.1 %) | 0.710 → 0.677 (−11.0 to +1.8 %) |
+| NOAA GFS (448) | 0.839 → 0.772 (−14.3 to −1.7 %) | 6.109 → 5.016 (−23.8 to −11.6 %) | 0.859 → 0.744 (−22.1 to −5.4 %) |
+| ERA5 (400) | 0.761 → 0.690 (−13.8 to −4.5 %) | 4.745 → 4.803 (−0.6 to +2.7 %) | 0.867 → 0.798 (−17.0 to +1.7 %) |
+
+Coverage on the real input: temperature 0.81, humidity 0.82, rain 0.81, wind 0.79, pressure 0.69 (target 0.80).
+
+Agencies' rain rule (24 h ≥ 64.5 mm): test year 10 of 35 caught for the next 24 h and 6 of 35 for 25–48 h; Jan 2024 – Dec 2026 19 and 15 of
+52 (5 storms). Source: `docs/reports/weather_result_figures/`.
+
 #### 11.6 Hazard rules (`hazards.py`, weather.yaml, `models/weather/1.0.0/hazards.json`)
 Output `{type, level: watch|warning, from, to, reason}`; contiguous hours at same level = one episode.
 - **heat:** NOAA heat index (Rothfusz + NWS adjustments) on p50 T/RH. Watch: HI ≥ 41 °C or T ≥ 37 °C (IMD coastal) or
@@ -2867,6 +2969,8 @@ Wearable (cards, AF-R, REPLAY-R, ARCH §14, RESILIENCE §9):
 - **Fall:** falls from young/elderly volunteers onto mats (UP-Fall, SisFall), not real-world falls; accelerometer-only;
   SisFall waist-worn; daily-life negatives mostly healthy adults. Tier-1 alone misses the ≤ 1 FA / 8 h target on held-out
   people (2.14 at 0.72); HIFD window sensitivity 0.34. HIFD fusion test uses semi-synthetic 60 s stillness.
+  A plain 6 g limit behind the same stillness rule caught more acted falls (80.8 % vs 61.5 %) at a similar false-alarm rate,
+  and the alarm ends after about 2 min while the person still lies there (Part 2 §2.7).
 - **Activity:** behaviour-based labels; fuzzy light class (F1 0.668); Capture-24 has no heart rate; PAMAP2 external 0.59.
 - **HR-trust:** label defined by firmware-style BPM vs ECG (10 bpm); a different PPG front-end changes "reliable".
 - **Rhythm:** learned from ECG beat annotations degraded to PPG-like noise, not real wrist PPG of arrhythmia patients; AF
@@ -2878,7 +2982,7 @@ Wearable (cards, AF-R, REPLAY-R, ARCH §14, RESILIENCE §9):
 - Fusion state is in memory: restart → each device recalibrates (~2 min) (RESILIENCE §1).
 - 8 GB RAM / CPU-only training constraints (TG §1, ARCH §14).
 
-Weather (WX §6): reanalysis not station data (ERA5 0.25° smooths extremes; live input a different product);
+Weather (WX §6): model analysis, not station data (smooths extremes; live input is the same product as the archive);
 statistical short-range model, not NWP — beyond ~12 h skill over seasonal-naive modest (+0.07..+0.10 temp); heavy
 hourly rain essentially unpredictable (p50 never reaches 7.6 mm/h; p90 CSI 0.15 at 1–3 h); 24 h p90 CSI ~0.33;
 calibration doesn't fully transfer across seasons (Apr–Oct slice; wind 0.71–0.77, 48 h pressure 0.72–0.74

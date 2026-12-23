@@ -47,7 +47,7 @@ Pick 4–5 per role. The parentheses at the end of each bullet say where the num
 - I tested data decisions empirically instead of assuming them. Pooling Stress-Predict lowered WESAD stress F1 from 0.885 to 0.834, and pooling PAMAP2 lowered PPG-DaLiA activity F1 from 0.90 to 0.83 (opposite label semantics at the wrist), so both became external tests only. (Architecture decision 14; context log P3 v2)
 - I built and validated an ECG R-peak detector as the heart-rate ground truth (98.7–99.3 % sensitivity, about 99.5 % precision, median HR error under 0.5 bpm against PPG-DaLiA's reference). It extended the HR-trust dataset to 72,003 windows from 30 subjects. (Context log §3.C item 11)
 - I set up experiment tracking and a model registry: MLflow runs, an auto-generated tournament report, and `registry.json` with an ONNX model, model card, metrics, calibration and golden inputs/outputs for each head. 96/96 model-file hashes were verified in QA. (Architecture §11; context log QA)
-- I designed weather training without leakage: 103,560 hourly ERA5 rows (2015–2026), causal features tested by truncation and future-poisoning, separate calibration and test slices in time order, and backtests run through the same predictor code path as serving. (Weather model doc §1–2)
+- I designed weather training without leakage: 103,560 hourly rows from the Open-Meteo archive (ERA5 and ECMWF IFS, 2015–2026), causal features tested by truncation and future-poisoning, separate calibration and test slices in time order, and backtests run through the same predictor code path as serving. (Weather model doc §1–2)
 
 ### C. Backend / full-stack / systems engineer
 
@@ -161,6 +161,8 @@ I'd measure real daily-life false alarms from day one. The v1 fall model's 0.972
 - **No clinical validation.** Nothing is a medical device. Cardiac arrest, hypoxia, haemorrhagic shock and hypothermia are rule-only states with sourced thresholds but no real-event sensitivity measured.
 - **Emulated device data.** Every head was trained on public research recordings passed through the emulator, never on TRIDENT's own sensors. The firmware compiles but is untested on wired hardware, and the device-vs-emulator gap is unmeasured.
 - **The stress head doesn't transfer.** 0.935 macro-F1 on WESAD but only about 0.52 on Stress-Predict (same E4 device, different protocol). That's why it is advisory and excluded from critical rules.
+- **A simple limit beat the fall model in the full alarm.** Behind the same stillness rule, a plain 6 g limit caught 80.8 % of acted falls against 61.5 % for the model at 0.72, at a similar false-alarm rate. The alarm also ends after about 2 min.
+- **The dispatch benefit is simulated.** Under the score order the wearable cut critical people's mean wait by 2.2 min; using distance in the order saved 18 to 22 min without it, and the platform doesn't do that yet (`docs/DISPATCH_STUDY.md`).
 - **Falls are lab falls.** Young adults falling onto mats. HIFD Tier-1 window sensitivity at 0.72 is 0.34; fusion catches 84.6 % only with semi-synthetic stillness padding. PAMAP2 replay still gives 2.24 critical alarms per 8 h (3 in 10.7 h).
 - **Rhythm on wrist PPG is untested.** The external test used ICU fingertip PPG, n = 35, AF vs non-AF only.
 - **HR-trust is moderate** (macro-F1 0.768), and activity transfers poorly to PAMAP2 (0.59).

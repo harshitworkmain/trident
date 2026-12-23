@@ -42,6 +42,8 @@ export interface LiveState {
   hazards: Hazard[];
   /** GET /dispatch/capacity, replaced by `system` capacity events. Null until loaded or if unsupported. */
   capacity: Capacity | null;
+  /** SOS reference -> time of its last announced route change. */
+  routes: Record<string, string>;
   /** bumps whenever any telemetry buffer changes; buffers themselves are mutable for speed. */
   telemetryTick: number;
   transitions: Record<string, StateTransition[]>;
@@ -56,7 +58,7 @@ const initial = (): LiveState => ({
   retryInMs: null,
   lastMessageAt: null,
   load: { sos: 'loading', alerts: 'loading', devices: 'loading', teams: 'loading', rov: 'loading', weather: 'loading', capacity: 'loading' },
-  sos: {}, alerts: {}, devices: {}, teams: [], rov: {}, weather: null, hazards: [], capacity: null,
+  sos: {}, alerts: {}, devices: {}, teams: [], rov: {}, weather: null, hazards: [], capacity: null, routes: {},
   telemetryTick: 0, transitions: {}, announcement: null,
 });
 
@@ -170,19 +172,28 @@ function applyDevice(d: DeviceEventData, ts: string) {
       state: { ml_health_state: 'STABLE', alert_level: 'none', risk: 0, evidence: [] }, heads: {},
     };
     const next: DeviceSummary = { ...base, last_seen: ts };
+    const open = (sm.kind ?? base.kind) === 'open';
     if (d.event === 'offline') next.online = false;
     if (d.event === 'online' || d.event === 'frame' || d.event === 'state') next.online = true;
     if (sm.battery_v != null) next.battery_v = sm.battery_v;
     if (sm.lat != null && sm.lng != null) next.location = { lat: sm.lat, lng: sm.lng };
     if (sm.label) next.label = sm.label;
     if (sm.heads) next.heads = sm.heads;
+    if (open) {
+      // Its readings can arrive late, so the server's own times count, not the moment of this event.
+      next.last_seen = sm.last_seen ?? base.last_seen;
+      if (sm.online !== undefined && d.event !== 'offline') next.online = sm.online;
+      for (const k of ['kind', 'source', 'checks', 'battery_pct', 'accuracy_m', 'vitals'] as const) {
+        if (sm[k] !== undefined) Object.assign(next, { [k]: sm[k] });
+      }
+    }
     const raw = sm.state;
     if (raw && typeof raw === 'object') {
       next.state = { ...base.state, ...raw };
     } else if (typeof raw === 'string') {
       const level: AlertLevel = sm.alert_level ?? alertLevelOf(raw);
       next.state = {
-        ml_health_state: raw, alert_level: level, risk: sm.risk ?? base.state.risk,
+        ml_health_state: raw, alert_level: level, risk: sm.risk !== undefined ? sm.risk : base.state.risk,
         evidence: sm.evidence ?? (raw === base.state.ml_health_state ? base.state.evidence : []),
       };
     }
@@ -194,7 +205,7 @@ function applyDevice(d: DeviceEventData, ts: string) {
     }
     if (d.event === 'frame') {
       pushTelemetry(d.device_id, {
-        t: Date.parse(ts) / 1000, bpm: sm.bpm ?? null, spo2: sm.spo2 ?? null, temp: sm.temp_skin_c ?? null,
+        t: Date.parse((open && next.last_seen) || ts) / 1000, bpm: sm.bpm ?? null, spo2: sm.spo2 ?? null, temp: sm.temp_skin_c ?? null,
         eda: sm.eda_us ?? null, acc: sm.acc_std_g ?? null,
       });
       patch.telemetryTick = s.telemetryTick + 1;
@@ -207,6 +218,11 @@ function applyEvent(ev: WsEvent) {
   switch (ev.topic) {
     case 'sos': {
       const d = ev.data as SosEventData;
+      if (d?.event === 'route') {
+        set((s) => ({ routes: { ...s.routes, [d.reference_id]: d.computed_at } }));
+        announce(`Rescue route changed for ${d.reference_id}`, 'polite');
+        return;
+      }
       if (!d?.sos) return;
       upsertSos(d.sos);
       if (d.event === 'created' && d.sos.priority <= 2) announce(`New priority ${d.sos.priority} SOS ${d.sos.reference_id}, ${d.sos.city || d.sos.address}`, 'polite');

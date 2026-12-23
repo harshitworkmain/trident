@@ -1,9 +1,10 @@
 """Replay simulator: real recorded sessions streamed into the API as virtual wearables.
 
-Each virtual device sends schema-2 frames built from emulated real recordings (PPG-DaLiA daily
-life, a WESAD session through its stress phase, a HIFD fall followed by lying still) through the
+Each virtual device sends schema-2 frames built from emulated real recordings that no served model was
+trained on (Stress-Predict sessions, a HIFD fall followed by lying still; see recordings.py) through the
 same path as hardware: device key -> /api/v1/telemetry -> Tier-1 heads -> fusion -> alerts ->
-WebSocket. Nothing is synthesised; frames are taken as recorded and only re-timed.
+WebSocket. Nothing is synthesised; frames are taken as recorded and only re-timed. The still end of the
+fall recording is held for 90 s.
 
     python -m src.backend.app.tools.simulate --api http://localhost:8000 --speed 4 --with-sos
 """
@@ -21,12 +22,12 @@ from typing import Dict, List, Optional
 import httpx
 import pandas as pd
 
-from src.ml.wearable import paths
 from src.ml.wearable.schema import FIELD_NAMES, FRAME_PERIOD_S, to_payload
 
+from . import recordings
+
 # Chennai flood-prone neighbourhoods; GPS is not in the source datasets, so each device is placed here
-PLACES = {'W-DALIA-01': (13.0418, 80.2341), 'W-WESAD-01': (12.9791, 80.2210), 'W-FALL-01': (13.0120, 80.2410),
-          'W-DALIA-02': (13.0827, 80.2707)}
+PLACES = {'W-STRESS-01': (13.0418, 80.2341), 'W-STRESS-02': (12.9791, 80.2210), 'W-FALL-01': (13.0120, 80.2410)}
 
 
 @dataclass
@@ -36,25 +37,19 @@ class Scenario:
     frames: pd.DataFrame
 
 
-def _load(dataset: str) -> pd.DataFrame:
-    return pd.read_parquet(paths.FRAMES_DIR / f'{dataset}.parquet')
-
-
 def scenarios() -> List[Scenario]:
-    out = []
-    dalia = _load('ppg_dalia')
-    for dev, subj in (('W-DALIA-01', 'S1'), ('W-DALIA-02', 'S5')):
-        g = dalia[dalia['subject'] == subj].sort_values('frame')
-        out.append(Scenario(dev, f'PPG-DaLiA {subj}: daily activities', g))
-    wesad = _load('wesad')
-    g = wesad[wesad['subject'] == 'S2'].sort_values('frame')
-    out.append(Scenario('W-WESAD-01', 'WESAD S2: baseline, TSST stress, amusement', g))
-    hifd = _load('hifd')
-    fall = hifd[(hifd['subject'] == 'subject_01') & (hifd['trial'] == 'fall__fall3')].sort_values('frame')
-    walk = dalia[dalia['subject'] == 'S3'].sort_values('frame').iloc[2000:2200]    # normal life before the fall
-    still = pd.concat([fall.iloc[[-1]]] * 160, ignore_index=True)                  # then lying still for 4 min
-    out.append(Scenario('W-FALL-01', 'Daily life, a recorded HIFD fall, then lying still', pd.concat(
-        [walk, fall, still], ignore_index=True)))
+    recs = recordings.load()
+    if 'band' not in recs:
+        raise SystemExit('data/recordings is missing; see src/backend/app/tools/build_recordings.py')
+
+    def frames(steps: List[dict]) -> pd.DataFrame:
+        return pd.DataFrame([{**recordings.band_values(s), 'rr_ms': s['rr']} for s in steps])
+    out = [Scenario(dev, f"Stress-Predict {r['subject']}: rest, then stress tasks", frames(r['steps']))
+           for dev, r in zip(('W-STRESS-01', 'W-STRESS-02'), recs['band'])]
+    falls = recs.get('band_fall', [])
+    if falls:                                      # not in git: HIFD states no licence
+        out.append(Scenario('W-FALL-01', 'Recorded HIFD activities, a fall, then lying still', frames(
+            [s for r in falls for s in r['steps']])))
     return out
 
 
@@ -110,12 +105,12 @@ def _admin_token(c: httpx.Client, username: str, password: str) -> str:
     return r.json()['access_token']
 
 
-def ensure_devices(c: httpx.Client, token: str, scs: List[Scenario]) -> Dict[str, str]:
+def ensure_devices(c: httpx.Client, token: str, scs: list, kind: str = 'band') -> Dict[str, str]:
     """Register each virtual device (or rotate its key if it exists) and return the keys."""
     h = {'Authorization': f'Bearer {token}'}
     keys = {}
     for sc in scs:
-        r = c.post('/api/v1/devices', json={'device_id': sc.device_id, 'label': sc.label}, headers=h)
+        r = c.post('/api/v1/devices', json={'device_id': sc.device_id, 'label': sc.label, 'kind': kind}, headers=h)
         if r.status_code == 409:
             r = c.post(f'/api/v1/devices/{sc.device_id}/rotate-key', headers=h)
         r.raise_for_status()
@@ -127,7 +122,7 @@ def file_sos(c: httpx.Client, token: str) -> None:
     """Public SOS requests from the people wearing the virtual devices (as the form would send them).
     A wearable named on a public form is only a claim; a dispatcher confirms the link (as here)."""
     people = [('Lakshmi R', 68, 'W-FALL-01', 'flood', 1, {'elderly': True}),
-              ('Arun K', 34, 'W-WESAD-01', 'water-level-rising', 0, {}),
+              ('Arun K', 34, 'W-STRESS-02', 'water-level-rising', 0, {}),
               ('Meena S', 41, None, 'storm', 0, {'children': True})]
     for name, age, dev, etype, injured, vul in people:
         lat, lng = PLACES.get(dev, (13.0569, 80.2425))

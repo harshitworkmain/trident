@@ -125,6 +125,8 @@ alone. When two states apply, the more severe one is shown.
 | HYPOTHERMIA_RISK (Hypothermia risk) | critical | **rule** | Skin below 32 °C and falling, with a slow pulse or wet band | Person is getting cold; get them out of the water and warm |
 | LOST_CONTACT (Lost contact) | critical | **rule** (alert only) | The band was not STABLE and then sent nothing for 30 s | Treat as an emergency: dead battery, submerged, crushed or out of range. Go to the last position |
 | SOS_BUTTON (SOS button) | critical | – (alert only) | The wearer pressed the SOS button | A person is asking for help; a request was created automatically |
+| NOT_ASSESSED (Not assessed) | none | – | Another make of wearable sends readings, but no check can run on them | Look at the readings yourself; silence means nothing |
+| LIMITED (No alarm, limited checks) | none | – | Another make of wearable; some checks run and none has fired | Open its page to see which checks are on |
 | UNKNOWN | none | – | The server has no models loaded, so it cannot assess the band | Vital signs still display; ask the admin to check the server |
 
 Notes:
@@ -141,7 +143,7 @@ typing in a field, while a modifier key (Ctrl, Alt, Cmd) is held, or while a dia
 | Key | Action |
 |---|---|
 | ? | Show the shortcut list |
-| 1 – 7 | Go to Operations, Wearables, ROV missions, Weather, Analytics, ROV units, Admin (7 for admins only) |
+| 1 – 9 | Go to Operations, Wearables, ROV missions, Weather, Analytics, ROV units, Admin (7, admins only), Flood replay, Demo control (9, admins only) |
 | / | Jump to the SOS queue search box (Operations) |
 | j / k | Select the next / previous request in the queue |
 | Enter | Open the selected request |
@@ -241,7 +243,9 @@ asks for one.
   The home page also shows a **Track SOS-…** button for the last request sent from that phone.
 
 The tracking page shows the current status in plain words, the team name once one is assigned,
-and the time of each step. It refreshes every 30 seconds. "Closed by the control room" means the
+and the time of each step. While a team is assigned or on its way it also shows an **estimated arrival**, from
+the driving time on today's roads. It disappears if the team takes longer than estimated. The page refreshes every
+30 seconds. "Closed by the control room" means the
 request was cancelled, usually because it was a duplicate or the people were already safe.
 
 ---
@@ -303,7 +307,7 @@ deactivates your account or changes your role, your live connection is closed wi
 ### The layout
 
 - **Left menu:** Operations (1), Wearables (2), ROV missions (3), Weather (4), Analytics (5),
-  ROV units (6) and, for admins, Admin (7).
+  ROV units (6), Flood replay (8) and, for admins, Demo control (9) and Admin (7).
 - **Top bar:** an **open alerts** counter (click it to jump to the Alerts panel), the real-time
   feed indicator, the local clock, the shortcut help (**?**), your name and role, and Sign out.
 - **Real-time feed indicator:** **Live** means updates arrive within a second. **Reconnecting**
@@ -356,8 +360,9 @@ New rows are briefly highlighted.
 ### Automatic dispatch
 
 Every 10 seconds the server re-scores open requests and **automatically assigns P1 and P2
-requests** to a free team, most urgent first. It picks the team with the lowest relative load
-(and, for P1, prefers teams set to deploy automatically), then the nearest. Requests marked as
+requests** to a free team, most urgent first. It picks the team that can be there first: the driving time on
+today's roads, going round probable flooding, plus up to an hour for a team that is already busy. For P1, a
+team set to deploy automatically gets a 15-minute head start. Requests marked as
 possible duplicates are never assigned automatically, so one emergency cannot take two teams.
 P3 to P5 requests wait for a dispatcher.
 
@@ -382,6 +387,22 @@ from pending, triaged or assigned; once a team is en route, the assignment is fi
 
 **To cancel**, press **Cancel request**, give a reason (for example "Duplicate of SOS-…") and
 confirm. The caller's tracking page then shows "Closed by the control room".
+
+### How to read the rescue route
+
+The request page shows a road route when the caller shared a location: a dashed line from the team's base to
+the caller (while the team is assigned or en route) and a solid line from the caller to a hospital (the exit).
+
+- Trident checks the route every 30 seconds. It moves when rain, soaked ground, a rising river or a new flood
+  request nearby makes the old way worse. The panel then says **changed**, lists the reasons, and adds a note.
+- **Probably flooded** gives the length of road on the route that is likely under water. It appears only when
+  there is no better way round.
+- Flooding is an estimate from terrain, rain, river flow, flood requests, and the streets volunteers marked as
+  flooded in December 2015. It is not a report of closed roads. Checked against those 2015 streets, terrain
+  alone did no better than chance, which is why the marked streets were added. Confirm with the team before
+  relying on it.
+- **Assign team** lists every team with its driving time to this caller, quickest first.
+- The hospital list is in `src/routing/destinations.csv`. Check it with the hospitals before real use.
 
 ### If you see "Changed by someone else"
 
@@ -534,6 +555,10 @@ Viewers can open every page except Admin and see everything live, but cannot cha
 
 ## 8. Wearables pages
 
+Wearables of other makes (WHOOP, Fitbit, Galaxy Watch, chest straps) appear here too. Their page lists which
+**Health checks** are on and what the others need, and has no commands. See
+[ANY_WEARABLE.md](ANY_WEARABLE.md).
+
 ### The Wearables list
 
 Each band has a tile with its ID and label, online dot, state, risk bar, the latest heart rate,
@@ -551,7 +576,8 @@ Click a tile. The page shows:
 - **Fusion state**: the current state, risk and the evidence behind it
 - **Tier-1 heads**: the individual model outputs (fall probability, stress, heart-rate trust,
   rhythm, activity). Stress is marked advisory. "HR trust" below 0.5 means the optical heart rate
-  is unreliable at the moment
+  is unreliable at the moment. Rhythm shows **unclear** when the wearer moves or the heart rate is not trusted
+- **Notice**: shown when the heartbeat has looked clearly irregular for a minute. It is not an alarm
 - **Commands** (dispatchers and admins)
 - **State history**: every change of state, with time, risk and evidence
 
@@ -730,7 +756,55 @@ The Weather page is for planning: when to stage teams and where water may rise.
   against "persistence" (assuming tomorrow equals today). Green means clearly better than
   persistence; red means worse.
 
-The forecast is recomputed every 30 minutes.
+The forecast is recomputed every 15 minutes from live weather. Temperature, humidity and wind are corrected
+against the last 28 days of live weather. **No live weather** means the last observations are more than
+3 hours old: the page still shows them, but hazards and rescue routes do not use them.
+
+### Flood replay
+
+The Flood replay page shows how TRIDENT responds to a past Chennai flood when there is none now. Choose
+the flood year (2015, 2021 or 2023) and a date, move the slider to an hour, or press **Play**.
+
+| On the page | Where it comes from |
+|---|---|
+| Rain, temperature, wind, pressure | Historical record (Open-Meteo archive: ERA5 for 2015, ECMWF for 2021 and 2023, `data/floods/`) |
+| River levels | GloFAS river model, reconstructed daily flow |
+| 48 h forecast, hazards | The live weather model, run on the record up to the chosen hour only |
+| Dashed white line in the charts | What was recorded afterwards. The model is not given it |
+| Rescue routes, flooded roads | The live route service on today's road map. Flooded roads are an estimate, and use the streets marked in 2015, so the 2015 replay knows more than anyone did then |
+| Callers, team actions | **Invented**, in areas the linked news reports name. Priorities, team choice and arrival times use the live rules; a team leaves after 15 minutes and works 3 hours on site |
+| Wearable readings | Recordings of other people from public datasets the health models never trained on: hospital patients, study volunteers and acted falls. Nobody in them was in a flood. The live health models assess them, and miss some of the falls. See [GETTING_STARTED.md section 11](GETTING_STARTED.md#11-data-and-model-files) |
+
+The page does not touch real requests, alerts, bands or teams, and it does not include the ROV. The forecast
+model was trained on data that includes these floods, so the page is a demonstration. The
+backtest on the Weather page is the measure of accuracy. For 2015 the record holds much less rain than city
+gauges measured on 1 December, and the water released from Chembarambakkam lake is not modelled.
+
+The records are part of the project, so the page works without internet (except the map background). To
+download them again: `python -m src.backend.app.tools.fetch_floods`.
+
+### Demo control (admins)
+
+Shows the platform at work without hardware. It plays the wearers and callers; the platform decides everything
+else, through the same API, database, models and dispatch rules as for real ones. Keep Operations or Wearables open
+in a second window to watch. The page does not exist when the server runs in production mode.
+
+![Demo control page](../assets/images/console-demo.png)
+
+| Panel | What you can do |
+|---|---|
+| Wearers | Play up to 8 people from real recordings. For a band: inject an emergency, or set heart rate, oxygen, skin temperature, sweat, depth and battery yourself. Cut and restore the connection. Press SOS |
+| Callers and teams | Send a web request or an SMS, let the same person ask twice, take all teams off duty and bring them back |
+| Scenarios | 43 situations with what must happen. Each shows its steps and passes or fails by itself. Four of them break the server and run only from the [script](GETTING_STARTED.md#76-every-scenario-from-the-command-line) |
+| What happened | What the demo did and what the platform decided, in order |
+
+**Real recording** means unchanged readings of a real person. **Injected signal** means part of a recording was
+replaced, because no recording of that emergency was available: it proves that the rule reacts, not how accurate it is
+on patients. **Speed** (4× or 10×) makes a band's own clock run faster, so five minutes of lying still pass in 30 s.
+Server waits, such as 30 s of silence before *lost contact*, always take their real time.
+
+Demo entries appear next to real ones, with devices named `DEMO-…`. **End demo** stops everything, puts the teams back
+on duty and deletes the demo's requests, alerts and wearables. Real entries stay.
 
 ---
 
@@ -773,9 +847,15 @@ whether it is **available**. Untick available to stand a team down; it then rece
 assignments, automatic or manual. Dispatchers can make the same changes from **Teams** in the
 Operations header.
 
+### How to register a wearable of another make
+
+1. Press **Register device**, choose **Any other wearable**, and enter an ID and a label.
+2. Copy the **private link**, shown once, and send it to the wearer. They open it and connect their device
+   ([ANY_WEARABLE.md](ANY_WEARABLE.md)). **Rotate key** cancels the link and gives a new one.
+
 ### How to register a wearable band
 
-1. Press **Register device**. Enter the **Device ID**, which must match the ID the band sends, and
+1. Press **Register device** and choose **TRIDENT band**. Enter the **Device ID**, which must match the ID the band sends, and
    a **Label** (for example "Rescuer · Kumar" or "Evacuee · camp 3").
 2. Press **Register**. The band's **key is shown once**. Copy it and give it to whoever flashes the
    band (it goes in the band's `secrets.h`, never in a shared file). You must tick **I have stored
@@ -844,7 +924,7 @@ recent entries, newest first, with a text filter. The same data is available fro
 These are known gaps between what the console offers and what happens. They are listed so that no
 one relies on a behaviour that does not exist yet.
 
-- **Estimated arrival** is not calculated yet, so the public tracking page never shows one.
+- **Estimated arrival** assumes the team starts from its base. Teams do not send their live position.
 - **LOST_CONTACT** opens for any band that goes silent in a non-stable state. That includes the advisory
   ELEVATED_STRESS state, so a stressed wearer whose battery dies raises an alert (by design). It is not raised
   for STABLE bands, or for UNKNOWN bands when no models are loaded.

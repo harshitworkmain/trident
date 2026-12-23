@@ -15,9 +15,12 @@ const SosDetailPage = lazy(() => import('./features/sos/SosDetailPage'));
 const WearablesPage = lazy(() => import('./features/wearables/WearablesPage'));
 const WearableDetailPage = lazy(() => import('./features/wearables/WearableDetailPage'));
 const WeatherPage = lazy(() => import('./features/weather/WeatherPage'));
+const ReplayPage = lazy(() => import('./features/replay/ReplayPage'));
 const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage'));
 const RovPage = lazy(() => import('./features/rov/RovPage'));
 const MissionsPage = lazy(() => import('./features/rov/MissionsPage'));
+const ConnectPage = lazy(() => import('./features/connect/ConnectPage'));
+const DemoPage = lazy(() => import('./features/demo/DemoPage'));
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 
 function NotFound() {
@@ -39,6 +42,7 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/sos" element={<SosFormPage />} />
             <Route path="/track/:ref" element={<TrackPage />} />
+            <Route path="/connect" element={lazyPage(<ConnectPage />)} />
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAuth><StaffLayout /></RequireAuth>}>
               <Route path="/ops" element={lazyPage(<OpsPage />)} />
@@ -46,9 +50,11 @@ export default function App() {
               <Route path="/wearables" element={lazyPage(<WearablesPage />)} />
               <Route path="/wearables/:id" element={lazyPage(<WearableDetailPage />)} />
               <Route path="/weather" element={lazyPage(<WeatherPage />)} />
+              <Route path="/replay" element={lazyPage(<ReplayPage />)} />
               <Route path="/analytics" element={lazyPage(<AnalyticsPage />)} />
               <Route path="/rov" element={lazyPage(<RovPage />)} />
               <Route path="/missions" element={lazyPage(<MissionsPage />)} />
+              <Route path="/demo" element={<RequireAuth roles={['admin']}>{lazyPage(<DemoPage />)}</RequireAuth>} />
               <Route path="/admin" element={<RequireAuth roles={['admin']}>{lazyPage(<AdminPage />)}</RequireAuth>} />
             </Route>
             <Route path="/dashboard" element={<Navigate to="/ops" replace />} />

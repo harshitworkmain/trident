@@ -31,6 +31,12 @@ class FeatureEngine:
         self.calibrator.update(values)
         self.frames_seen += 1
 
+    def clear_window(self) -> None:
+        """Forget the buffered frames after a break in the data; the personal baseline is kept."""
+        self._values.clear()
+        self._rr.clear()
+        self.frames_seen = 0
+
     def push_frame(self, frame: Frame) -> None:
         self.push(frame.values, frame.rr_ms)
 

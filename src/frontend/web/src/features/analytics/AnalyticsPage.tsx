@@ -161,7 +161,7 @@ function Performance() {
         <Stat label="Median ROV transit" value={num(p.missions.median_transit_min, 1)} unit="min" />
       </div>
       <div className="grid-2">
-        <Panel title="Response time by priority" actions={<Provenance source="database · created → on scene" at={p.generated_at} />}>
+        <Panel title="Response time by priority" actions={<Provenance source="database · request → team assigned" at={p.generated_at} />}>
           <ResponseTable rt={p.response_times} />
         </Panel>
         <Panel title="Team utilisation" actions={<Provenance source="live · teams" at={p.generated_at} />}>

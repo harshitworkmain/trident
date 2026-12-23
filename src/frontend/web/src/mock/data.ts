@@ -1,8 +1,9 @@
 // Plausible demo data for VITE_MOCK=1. Never imported in real mode.
 import type {
   Alert, DeviceSummary, Forecast, ForecastStep, Hazard, ModelCard, Rov, SosNote, SosRecord, SosStatus,
-  StateTransition, Team, User, WeatherCurrent, Assignment,
+  StateTransition, Team, User, WeatherCurrent, Assignment, RouteLeg, SosRoute,
 } from '../api/types';
+import { teamLatLng } from '../api/types';
 import { alertLevelOf } from '../lib/states';
 
 export const iso = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -301,6 +302,23 @@ export const rivers = [
   { name: 'Cooum', lat: 13.0732, lng: 80.2609, base: 61, p50: 19 },
   { name: 'Kosasthalaiyar', lat: 13.2257, lng: 80.3043, base: 210, p50: 74 },
 ];
+
+// ─── Rescue route (straight lines: the mock has no road map) ─────────────────
+
+export function sosRoute(r: SosRow): SosRoute {
+  const here: [number, number] = [r.latitude!, r.longitude!];
+  const team = teams.find((t) => String(t.id) === String(r.assigned_team?.id));
+  const base = team && ['assigned', 'en_route'].includes(r.status) ? teamLatLng(team) : null;
+  const leg = (to: string, a: [number, number], b: [number, number]): RouteLeg => {
+    const distance_m = Math.round(Math.hypot((a[0] - b[0]) * 110_574, (a[1] - b[1]) * 108_400) * 1.3);
+    return { to, distance_m, minutes: +(distance_m / 250).toFixed(1), flooded_m: 0, via: ['Anna Salai'], gap_m: 20, points: [a, b] };
+  };
+  return {
+    reference_id: r.reference_id, computed_at: iso(), checked_at: iso(), weather_live: true, weather_observed_at: iso(12 * MIN), wetness: 0.55,
+    reasons: ['Up to 71 mm rain in 24 h, including the next 6 h'], approach: base ? leg(r.reference_id, [base.lat, base.lng], here) : null,
+    exit: leg('Government Royapettah Hospital', here, [13.0547, 80.2646]), alternatives: [], changed_at: null, changed_legs: [], attribution: '',
+  };
+}
 
 // ─── Weather ─────────────────────────────────────────────────────────────────
 

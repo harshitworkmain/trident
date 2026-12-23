@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export type MarkerKind = 'sos' | 'device' | 'team' | 'rov' | 'river' | 'cell';
+export type MarkerKind = 'sos' | 'device' | 'team' | 'rov' | 'river' | 'cell' | 'hospital';
 
 export interface MapMarker {
   id: string;
@@ -70,6 +70,10 @@ function icon(m: MapMarker) {
     const html = `<svg width="16" height="16" viewBox="0 0 12 12"><path d="M6 1 L11 10 L1 10 Z" fill="${c}" stroke="#0d0e10" stroke-width="1.2"/></svg>`;
     return L.divIcon({ html, className: 'map-mk map-mk--river', iconSize: [16, 16], iconAnchor: [8, 8] });
   }
+  if (m.kind === 'hospital') {
+    const html = `<svg width="18" height="18" viewBox="0 0 12 12"><rect x="0.7" y="0.7" width="10.6" height="10.6" rx="2" fill="${c}" stroke="#0d0e10" stroke-width="1"/><path d="M6 3 V9 M3 6 H9" stroke="#0d0e10" stroke-width="2"/></svg>`;
+    return L.divIcon({ html, className: 'map-mk', iconSize: [18, 18], iconAnchor: [9, 9] });
+  }
   const shape = m.kind === 'sos'
     ? `<svg width="${size}" height="${size}" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#0d0e10" stroke-width="1.5"/></svg>`
     : m.kind === 'device'
@@ -98,8 +102,10 @@ export interface MapTrack {
   dashed?: boolean;
 }
 
-export function MapView({ markers, tracks = [], onSelect, label = 'Map', fitKey, follow }: {
+export function MapView({ markers, tracks = [], onSelect, label = 'Map', fitKey, fitTo, follow }: {
   markers: MapMarker[]; tracks?: MapTrack[]; onSelect?: (m: MapMarker) => void; label?: string; fitKey?: string;
+  /** Show these points, instead of every marker, whenever `fitKey` changes. */
+  fitTo?: [number, number][];
   /** Keep this marker id in view (pans only when it leaves the inner area). */
   follow?: string;
 }) {
@@ -171,10 +177,10 @@ export function MapView({ markers, tracks = [], onSelect, label = 'Map', fitKey,
 
     if (map.current && markers.length && fitted.current !== (fitKey ?? 'once')) {
       fitted.current = fitKey ?? 'once';
-      const b = L.latLngBounds(markers.map((m) => [m.lat, m.lng] as L.LatLngTuple));
+      const b = L.latLngBounds(fitTo?.length ? fitTo : markers.map((m) => [m.lat, m.lng] as L.LatLngTuple));
       map.current.fitBounds(b.pad(0.15), { maxZoom: 14, animate: false });
     }
-  }, [markers, fitKey]);
+  }, [markers, fitKey, fitTo]);
 
   useEffect(() => {
     const lg = layer.current;

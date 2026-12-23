@@ -44,7 +44,7 @@ survives longer, and power is intermittent.
 
 **Future:**
 - Mutual aid: send an automatic request to neighbouring districts (NDRF/SDRF) when the queue is `exhausted` for longer than a set time.
-- ETA-aware assignment using road and water routing.
+- ETA-aware assignment using water routing (roads are done).
 - Self-reported team availability from responders' phones.
 - Mass-casualty mode, with a simpler triage form and grouping of nearby requests into one mission.
 
@@ -52,7 +52,7 @@ survives longer, and power is intermittent.
 
 | Situation | Handling |
 |---|---|
-| Weather API down | The cached forecast is served, with `observed_at` and the source shown; the job retries every 30 min. |
+| Weather API down | The last live observations (kept on disk) are used, with `observed_at` and the source shown; the job retries every 2 min. After 3 h the data is marked stale and hazards and routes stop using it. |
 | Weather or wearable models missing | The API keeps working. `/readyz` reports what is missing; fusion rules that need a missing head are skipped and the head is listed as unavailable. |
 | Database unavailable | Writes fail with 503 rather than being accepted and lost; devices keep buffering. |
 | Duplicate telemetry or out-of-order batches | Ingest is idempotent on (device, boot, seq). An out-of-order frame is stored but not fused. |
@@ -79,9 +79,9 @@ survives longer, and power is intermittent.
 # Part II: Future-work roadmap
 
 Every item deferred during P0–P7 and the QA round, plus improvements found along the way, each with an
-approach a developer can start from. Status as of 2026-10-31: the platform runs as a **single-node
+approach a developer can start from. Status as of 2026-10-31, with items finished in December marked as done: the platform runs as a **single-node
 monolith** (FastAPI + SQLite, in-process ML, scheduler and WebSocket hub), plus a separate vision worker
-and the ESP32 firmware. 128 tests pass. Nothing below is built yet unless it says so.
+and the ESP32 firmware. 128 tests passed at that point. Nothing below is built yet unless it says so.
 
 **How to read it.** Each item has a **Why**, an **Approach**, a size (**S** < 1 day, **M** 1–5 days,
 **L** 1–3 weeks, **XL** > 3 weeks) and **Needs** (hardware, accounts, data or decisions). Priorities:
@@ -209,9 +209,14 @@ back to it when online tiles fail (the fallback hook already exists).
 
 ## 8. Dispatch intelligence
 
+The first three rows come from the dispatch simulation of 2026-12-23 ([DISPATCH_STUDY.md](DISPATCH_STUDY.md)). None of them is built.
+
 | Item | Why | Approach | Size |
 |---|---|---|---|
-| **ETA-aware assignment** | Straight-line distance ignores flooded roads. | OSRM (self-hosted, OSM data) for roads, with flood-closed segments marked from the inundation model (§9.3) or by dispatchers. Rank teams by ETA, not distance. | L |
+| **Travel time in the order of service** (P1) | The platform picks the closest team, but picks the request by score alone. In simulation, using distance in the order cut the mean wait of critical people by 18 to 22 min. | In auto-triage, choose the free team and request with the smallest driving minutes − 0.2 × score, or serve the highest priority class and then the nearest. Test both with dispatchers first. | M |
+| **Hold critical alarms** (P1) | The fall alarm ends about 2 min after it starts, usually before a team is free, and its 30 points go with it. | Keep the alarm and its points on the request until a person clears it. | S |
+| **Extreme-case move** | In simulation it acted 3 times in 1,000 days: a P4/P5 request rarely has a team when someone more urgent waits. | Turn it into a suggestion, or redesign the donor condition and simulate it again. | S |
+| **ETA-aware assignment** (road part done 2026-12-23: `services/dispatch.py`) | Straight-line distance ignores flooded roads. | OSRM (self-hosted, OSM data) for roads, with flood-closed segments marked from the inundation model (§9.3) or by dispatchers. Rank teams by ETA, not distance. | L |
 | **Optimised batch assignment** | Greedy per-request choice is suboptimal under load. | Each auto-triage tick, solve a min-cost assignment (Hungarian method / OR-Tools) over waiting P1–P3 requests and free team slots. Cost = ETA − w·priority. Keep the extreme-case rule (§2) as a hard constraint. | M |
 | **Mission clustering** | One boat can rescue several nearby households. | DBSCAN on open requests within ~300 m of each other. Propose "missions" with a route (a small vehicle-routing problem in OR-Tools); a dispatcher confirms. | M |
 | **Mutual aid escalation** | Local capacity runs out. | When capacity has been `exhausted` for more than N min, notify configured external contacts (NDRF/SDRF/district control room) by email or SMS with a digest and a link. Log acknowledgements. | S |
@@ -244,7 +249,7 @@ own sensors, and the band is worn on the wrist.
 
 ### 9.3 Weather and flood (P2–P3, M–XL)
 
-- **Better forecasts:** use Open-Meteo's NWP forecasts (GFS/ICON) as features; the weather card already notes this as v2. This mainly improves 24–48 h skill and heavy rain.
+- **Better forecasts:** (agencies' rain shown as a second opinion since 2026-12-23; it caught 10 of 35 heavy-rain events against the model's 15) use Open-Meteo's NWP forecasts (GFS/ICON) as features; the weather card already notes this as v2. This mainly improves 24–48 h skill and heavy rain.
 - **Rain nowcasting (0–3 h):** IMD Doppler radar mosaics, if accessible, with an optical-flow extrapolation (pySTEPS).
 - **River levels:** CWC India gauge data, if an API or feed is available, as ground truth for the GloFAS discharge already shown.
 - **Inundation mapping:** a DEM (SRTM/Copernicus 30 m) plus rainfall accumulation, with a simple hydrological model (HAND, height above nearest drainage). That gives a per-neighbourhood flood-risk layer for the map and closed roads for routing (§8).
@@ -265,6 +270,7 @@ own sensors, and the band is worn on the wrist.
 
 ### 9.5 Wearable model improvements (P2)
 
+- **Fall model or impact limit:** behind the same stillness rule, a plain 6 g limit caught more acted falls than the model at 0.72 (80.8 % vs 61.5 %) at a similar false-alarm rate. Compare both on real falls, including soft ones and falls in water, before relying on either ([DISPATCH_STUDY.md](DISPATCH_STUDY.md)).
 - **Stress head transfer:** it currently doesn't transfer (Stress-Predict 0.52). Try per-user calibration (baseline normalisation over the first days) and domain adaptation on new device data, or retire it if it stays advisory-only.
 - **Rhythm on wrist PPG:** it scored 0.987 window AUROC on fingertip PPG. Next is a wrist-PPG AF dataset, plus signal-quality gating so the band reports only on clean segments.
 - **Rule-only states** (cardiac arrest, hypoxia, haemorrhagic shock, hypothermia): validate with clinicians, using simulation-lab data or published case data, before claiming sensitivity.

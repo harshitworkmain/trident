@@ -175,6 +175,11 @@ def team_out(t: Team) -> dict:
 class DeviceIn(Strict):
     device_id: str = Field(min_length=3, max_length=64, pattern=r'^[A-Za-z0-9_.:-]+$')
     label: str = Field(default='', max_length=128)
+    kind: Literal['band', 'open'] = 'band'
+
+
+class GoogleCodeIn(Strict):
+    code: str = Field(min_length=4, max_length=2048)
 
 
 class CommandIn(Strict):
@@ -196,20 +201,54 @@ class CommandIn(Strict):
 
 def device_out(d: Device) -> dict:
     summary = d.last_summary or {}
+    quiet_open = d.state in ('NOT_ASSESSED', 'LIMITED')          # no verdict, so no risk number either
     return {'device_id': d.device_id, 'label': d.label, 'online': d.online, 'last_seen': iso(d.last_seen),
             'boot_id': d.boot_id, 'fw': d.fw, 'battery_v': summary.get('battery_v'),
             'location': ({'lat': summary['lat'], 'lng': summary['lng']}
                          if summary.get('lat') is not None and summary.get('lng') is not None else None),
-            'state': {'ml_health_state': d.state, 'alert_level': d.alert_level, 'risk': summary.get('risk', 0.0),
+            'state': {'ml_health_state': d.state, 'alert_level': d.alert_level, 'risk': None if quiet_open else summary.get('risk', 0.0),
                       'evidence': summary.get('evidence', [])},
+            'rhythm': summary.get('rhythm'), 'notices': summary.get('notices') or [],
             'heads': summary.get('heads', {}), 'vitals': {k: summary.get(k) for k in
                                                           ('bpm', 'spo2', 'temp_skin_c', 'eda_us', 'acc_std_g')},
-            'is_active': d.is_active}
+            'is_active': d.is_active, 'kind': d.kind, 'source': d.profile or {},
+            'checks': summary.get('checks', []), 'battery_pct': summary.get('battery_pct'),
+            'accuracy_m': summary.get('accuracy_m'), 'seen': summary.get('seen', {})}
 
 
 def state_out(s: DeviceState) -> dict:
     return {'state': s.state, 'alert_level': s.alert_level, 'risk': s.risk, 'evidence': s.evidence,
             'at': iso(s.created_at)}
+
+
+class DemoWearerIn(Strict):
+    recording: str = Field(max_length=32, pattern=r'^[a-z_]+:\d{1,3}$')
+    speed: Literal[1, 4, 10] = 1
+    with_request: bool = False
+
+
+class DemoChangeIn(Strict):
+    signals: Optional[Dict[str, Any]] = None
+    ramp_s: float = Field(default=60, ge=0, le=900)
+    link: Optional[bool] = None
+    sos: bool = False
+
+
+class DemoRequestIn(Strict):
+    """A caller of the demo: an SMS text, or the fields of the public form."""
+    sms: Optional[str] = Field(default=None, min_length=1, max_length=1000)
+    emergency_type: EmergencyType = 'flood'
+    people_to_rescue: int = Field(default=1, ge=1, le=500)
+    people_injured: int = Field(default=0, ge=0, le=500)
+    supplies: Availability = 'adequate'
+    elderly: bool = False
+    children: bool = False
+    repeat: bool = False                    # the same phone and place as the last one
+
+
+class DemoRunIn(Strict):
+    ids: List[str] = Field(min_length=1, max_length=60)
+    speed: Literal[1, 4, 10] = 10
 
 
 class ResolveIn(Strict):

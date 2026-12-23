@@ -84,6 +84,14 @@ src/
 - **SMS fallback.** `GET /public/summary` returns `sms_number`, which is cached in `trident.public.sms`. The fallback composes `SOS <lat>,<lng> P<people> I<injured> T<type> <note>`, at most 160 characters.
 - **Test it.** Run `npm run dev:mock`, fill in the form, set DevTools → Network to Offline and press Send. Then go back online. To test the service worker, run `npm run build && npx vite preview` and use DevTools → Application → Service workers → Offline.
 
+## Connecting other wearables (`/connect`, `features/connect/`)
+
+`bluetooth.ts` reads the standard heart-rate, oximeter and battery services through Web Bluetooth and
+reconnects; `uplink.ts` queues readings and sends finished 1.5 s steps to `POST /telemetry/open`; `guides.ts`
+holds the per-device instructions. The device key arrives in the link's `#key=` fragment, which is never sent
+to the server, and is kept in `localStorage`. The mock backend does not cover this page. Supported devices
+and browsers: `docs/ANY_WEARABLE.md`.
+
 ## Design tokens (`src/styles/tokens.css`)
 
 - **Surfaces**, from the background up: `--bg-0 #0d0e10`, `--bg-1 #141619`, `--bg-2 #1b1e22`, `--bg-3 #24282e`. Hairlines are `--line #2a2e35`.

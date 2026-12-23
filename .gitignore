@@ -15,6 +15,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!src/frontend/web/src/lib/
 lib64/
 parts/
 sdist/
@@ -160,6 +161,10 @@ data/external/*.csv
 data/raw/wearable_ml_datasets/
 data/interim/
 data/processed/wearable/
+data/processed/replay/
+data/raw/flood_records/
+# the source dataset states no licence; rebuild with src.backend.app.tools.build_recordings
+data/recordings/hifd.json
 mlruns/
 mlartifacts/
 # dataset hash manifest IS tracked (the packaging rule `MANIFEST` matches it case-insensitively on Windows)
@@ -229,6 +234,7 @@ src/frontend/web/dist/
 
 # weather data caches (re-downloadable: python -m src.ml.weather.data) and backtest-only models
 data/raw/weather/*.parquet
+data/raw/weather/check/
 data/processed/weather/
 data/databases/*.log
 data/databases/*.db

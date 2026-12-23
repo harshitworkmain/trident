@@ -14,6 +14,9 @@
 >   - CARDIAC_ARREST uses rhythm p ≥ 0.8, and stress fusion uses 0.85.
 >   - Hypoxia's fast-fall rule is a drop of more than 2 percentage points from the 10 s maximum.
 >   - The CONCUSSIVE severe-drop rule is a barometric rise of at least 0.12 hPa (about 1 m).
+> - **Rhythm shown to staff (2026-12-23):** `regular`, `irregular` or `unclear`. An `IRREGULAR_RHYTHM` notice appears after 60 s of clearly irregular beats with a trusted heart rate (at least 75 % of the window) and little movement (at most 25 %). It is not an alarm and changes no alarm rule. On 17 recordings it appeared for all 3 people with atrial fibrillation and for none of the other 14; the rule was set while looking at the same recordings.
+> - **Other wearables (2026-12-22):** a check runs only when its inputs arrive; otherwise the state is `NOT_ASSESSED` or `LIMITED` ([ANY_WEARABLE.md](ANY_WEARABLE.md)).
+> - **Figures and tables for papers:** [reports/result_figures](reports/result_figures/README.md).
 > - **§9 "Priority" column:** this is the state id. The severity order is in `config/fusion.yaml`.
 
 
@@ -384,7 +387,10 @@ All thresholds live in `config/fusion.yaml` and are versioned with a reference f
     gave 14.3 false alarms / 8 h on Stress-Predict; the chosen rule gives 0.51 there and 0 elsewhere.
 23. **Fall operating point for fusion: 0.6** (registry keeps P4's 0.72 as the Tier-1 point). Through
     fusion, 84.6 % of HIFD falls reach CONCUSSIVE_STASIS (0.72: 61.5 %) for 1.20 vs 0.74 false alarms
-    / 8 h on held-out Capture-24.
+    / 8 h on held-out Capture-24. Since 0.6 was chosen on these recordings, quote the 0.72 figures as the
+    independent result. A later test found that a plain 6 g limit behind the same stillness rule catches 80.8 %
+    of HIFD falls at 0.70 false alarms / 8 h, and that the alarm ends after about 2 min
+    ([DISPATCH_STUDY.md](DISPATCH_STUDY.md)). The engine is unchanged.
 24. **Stress is advisory.** It does not transfer (Stress-Predict 0.52), so it is excluded from critical
     rules and its state has `alert_level: advisory`, p 0.85, 120 s dwell.
 25. **Compiled forests for serving.** onnxruntime 1.22 needs ~280 s to build the HR-trust Extra-Trees

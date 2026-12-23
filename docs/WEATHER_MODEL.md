@@ -20,8 +20,8 @@ python -m pytest -q tests/ml/test_weather.py
 
 | Use | Source | Notes |
 |---|---|---|
-| Training | https://archive-api.open-meteo.com/v1/archive | Free, keyless. ERA5/ERA5T reanalysis (0.25°), ~5-day lag. Yearly chunks, `timezone=GMT`, `wind_speed_unit=ms`: `temperature_2m, relative_humidity_2m, precipitation, wind_speed_10m, wind_gusts_10m, surface_pressure, dew_point_2m, cloud_cover`. Cache: `data/raw/weather/open_meteo_chennai_2015-01-01_2026-10-24.parquet` (103,560 h, no gaps). |
-| Live (serving) | https://api.open-meteo.com/v1/forecast | Same variables, `past_days=N&forecast_days=1`, trimmed to the current hour. |
+| Training | https://archive-api.open-meteo.com/v1/archive | Free, keyless. For Chennai the archive holds ERA5 and ERA5-Land up to 2016 and ECMWF IFS from 2017 (checked on sample months of 2015, 2016, 2018, 2023 and 2026). Yearly chunks, `timezone=GMT`, `wind_speed_unit=ms`: `temperature_2m, relative_humidity_2m, precipitation, wind_speed_10m, wind_gusts_10m, surface_pressure, dew_point_2m, cloud_cover`. Cache: `data/raw/weather/open_meteo_chennai_2015-01-01_2026-10-24.parquet` (103,560 h, no gaps). |
+| Live (serving) | https://api.open-meteo.com/v1/forecast | Same variables, `past_days=N&forecast_days=1`, trimmed to the current hour. For Chennai it is the same product as the archive: 883 hours compared, no difference. |
 | Offline fallback | `data/raw/weather/chennai_historical.csv` | Meteostat hourly (UTC). `wspd`/`wpgt` km/h -> m/s; sea-level pressure reduced to surface (0.12 hPa/m x 16 m). |
 
 All loaders return one schema (UTC hourly index; `temp, rh, rain, wind, gust, pres, dwpt, cloud`); gaps <= 6 h
@@ -64,6 +64,8 @@ then physical bounds (rain, wind >= 0; RH in [0, 100]) and sorting (p10 <= p50 <
 **Selection.** Per variable x horizon band: lowest calibrated mean pinball loss on the *calibration* slice. The
 test year is only scored. Production models are then refitted on the full history with the same settings;
 calibration offsets and selection are carried over.
+
+Figures and tables of everything below, ready for a paper: [reports/weather_result_figures](reports/weather_result_figures/README.md).
 
 ## 3. Backtest results (test year 2025-10-24 .. 2026-10-24, calibrated)
 
@@ -179,6 +181,25 @@ Thresholds in `config/weather.yaml`:
   training-climate percentiles (p97.5 = 92 mm watch, p99.5 = 168 mm warning). A soil-saturation **risk index,
   not a river-flow or inundation forecast** (there is no gauge data). Replaces the old fake "waterflow".
 
+**Second opinion from weather agencies (`agencies.py`).** The live service also reads the rain forecasts of ECMWF, NOAA
+(GFS) and DWD (ICON) from Open-Meteo: free, no key, non-commercial use, CC BY 4.0. Per 24 h, a `heavy_rain` hazard with
+`source: agencies` is added when they expect more than the model does: warning when the middle one is >= 64.5 mm or any
+is >= 115.6 mm, watch when any is >= 64.5 mm. If the middle one expects more rain in the next 6 h than the model's p90, the
+rescue routes use it. They never lower a hazard, the model's own numbers stay as they are, and without them everything works as
+before.
+
+Checked on the agencies' archived forecasts, issued about one and two days ahead (24 h rain >= 64.5 mm):
+
+| Period | When | Happened | Agencies' rule caught | False alarms | Model's p90 caught |
+|---|---|---|---|---|---|
+| Test year (3 storms) | next 24 h | 35 | 10 | 6 | 15 |
+| Test year | 25-48 h | 35 | 6 | 10 | 15 |
+| Jan 2024 - Dec 2026 (5 storms) | next 24 h | 52 | 19 | 14 | not scored |
+| Jan 2024 - Dec 2026 | 25-48 h | 52 | 15 | 27 | not scored |
+
+So the agencies are a second opinion, not a better one. Whether the two together catch more was not measured. The
+flood replay does not use the rule: the archive starts in January 2024, after those floods.
+
 ## 5. Serving (`serving.py`)
 
 ```python
@@ -195,9 +216,9 @@ If an input variable is missing, that variable falls back to calibrated climatol
 
 ## 6. Limitations
 
-- **Reanalysis, not station data.** ERA5 at 0.25° smooths local extremes (convective rain peaks, sea-breeze
-  wind). Live inputs come from Open-Meteo's forecast-model analysis, a different product: expect some
-  distribution shift. The Meteostat fallback (airport station) differs more.
+- **Model analysis, not station data.** The archive smooths local extremes (convective rain peaks, sea-breeze
+  wind), and all scores use it as the truth. Live input is the same product today; Open-Meteo could change that. The
+  Meteostat fallback (airport station) differs more.
 - **Statistical short-range model, not NWP.** Beyond ~12 h, skill over seasonal-naive is modest (temperature
   +0.07..+0.10 at 24-48 h). For operations, adding Open-Meteo's NWP forecast (`forecast_days=2`) as a feature
   or candidate is the natural v2.
@@ -210,5 +231,41 @@ If an input variable is missing, that variable falls back to calibrated climatol
   or a rolling 12-month calibration window are the obvious fix.
 - Rain coverage counts dry hours with p10 = 0 as covered (flattering); rain MAE skill largely reflects
   correctly predicting "no rain".
-- Heavy hourly rain is more frequent in the archive after 2021 (upstream data non-stationarity).
+- Heavy hourly rain is more frequent in the archive after 2021 (upstream data non-stationarity; the archive also changes product between 2016 and 2017).
 - Single site; change `site` in the YAML and retrain for another location.
+
+## 7. Live calibration (`online.py`)
+
+The weather drifts, so the 2025 offsets in `calibration.json` go stale. At every refresh the service re-issues the
+forecasts it would have made over the last 28 days from the live history, compares them with what followed, and shifts
+each quantile by its own recent errors (10-day half-life, shrunk towards zero when evidence is thin). No model is
+retrained. Settings: `online_calibration` in `weather.yaml`, chosen on Dec 2025 - 22 Oct 2026.
+
+**Result on weather after the training data** (forecasts every 3 h from 25 Oct 2026, mean over 1-48 h, 95 % CI from
+resampled 5-day blocks). "Real input" is what the live service receives.
+
+| Input | Variable | MAE without → with | Change (95 % CI) | p10-p90 coverage (target 0.80) |
+|---|---|---|---|---|
+| **Real input** (ECMWF IFS, 448 forecasts) | temp °C | 0.715 → 0.700 | -2.1 % (-6.5 to +1.7) | 0.82 → 0.81 |
+| Real input | rh % | 5.035 → 5.124 | +1.8 % (-2.2 to +5.1) | 0.83 → 0.82 |
+| Real input | wind m/s | 0.710 → 0.677 | -4.6 % (-11.0 to +1.8) | 0.72 → 0.79 |
+| NOAA GFS (448) | temp °C | 0.839 → 0.772 | -8.0 % (-14.3 to -1.7) | 0.80 → 0.81 |
+| NOAA GFS | rh % | 6.109 → 5.016 | -17.9 % (-23.8 to -11.6) | 0.82 → 0.82 |
+| NOAA GFS | wind m/s | 0.859 → 0.744 | -13.3 % (-22.1 to -5.4) | 0.69 → 0.80 |
+| ERA5 (400) | temp °C | 0.761 → 0.690 | -9.2 % (-13.8 to -4.5) | 0.75 → 0.79 |
+| ERA5 | rh % | 4.745 → 4.803 | +1.2 % (-0.6 to +2.7) | 0.83 → 0.80 |
+| ERA5 | wind m/s | 0.867 → 0.798 | -7.9 % (-17.0 to +1.7) | 0.68 → 0.79 |
+
+**Read it like this.** On the real input the correction does not clearly lower the error: every interval includes zero. It makes the
+wind range honest, and it protects the forecast if the input product changes. An earlier version of this section used GFS as
+a stand-in for the live API and reported larger gains (temperature 1.049 → 0.885 °C). The live API was then found to serve
+ECMWF IFS for Chennai, so those numbers do not describe Trident.
+
+On the same new weather the served forecast beats "same hour yesterday" for every variable: temperature 0.700 vs 0.888 °C,
+humidity 5.12 vs 6.55 %, rain 0.104 vs 0.183 mm/h, wind 0.677 vs 0.887 m/s, pressure 0.841 vs 1.134 hPa. Pressure ranges are too
+narrow (0.69 instead of 0.80). There was no heavy rain in this period.
+
+Rain and pressure are not corrected: in the selection period the same correction made both slightly worse (pinball
++0.6 % and +1.5 %). Heavy-rain skill is therefore unchanged (section 3).
+
+To repeat: `python docs/reports/weather_result_figures/evaluate.py`, then `make_figures.py` in the same folder.

@@ -16,6 +16,10 @@ RUN pip install --no-cache-dir -r requirements-prod.txt
 COPY app.py ./
 COPY src/backend ./src/backend
 COPY src/ml ./src/ml
+COPY src/routing ./src/routing
+COPY data/geo ./data/geo
+COPY data/floods ./data/floods
+COPY data/recordings ./data/recordings
 COPY models ./models
 COPY --from=web /web/dist ./src/frontend/web/dist
 RUN useradd --create-home trident && mkdir -p /code/data/databases && chown -R trident /code/data

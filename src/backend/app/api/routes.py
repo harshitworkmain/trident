@@ -14,9 +14,9 @@ from ..deps import Principal, current_device, current_user, require
 from ..errors import AppError, NotFound
 from ..models import AuditLog, Device, EmergencyContact, Team
 from ..ratelimit import TokenBucket, limit
-from ..schemas import (AssignIn, CommandIn, DeployIn, DeviceIn, LoginIn, NoteIn, RefreshIn, ResolveIn, SOSIn,
+from ..schemas import (AssignIn, CommandIn, DemoChangeIn, DemoRequestIn, DemoRunIn, DemoWearerIn, DeployIn, DeviceIn, GoogleCodeIn, LoginIn, NoteIn, RefreshIn, ResolveIn, SOSIn,
                        StatusIn, TeamPatch, UserIn, UserPatch, ROVControlIn, BridgeKeyIn, ReallocateIn, SmsIn, team_out)
-from ..services import alerts, analytics, auth, public_data, rov, sms, sos, telemetry
+from ..services import alerts, analytics, auth, google_health, public_data, replay, rov, routes, sms, sos, telemetry
 from ..services.weather import WEATHER
 
 router = APIRouter(prefix='/api/v1')
@@ -136,6 +136,18 @@ def get_sos(ref: str, _: Principal = Depends(current_user)):
     return sos.detail(ref.upper())
 
 
+@router.get('/sos/{ref}/team-times', tags=['sos'])
+def sos_team_times(ref: str, _: Principal = Depends(current_user)):
+    """Driving time of every team to this caller on the present roads, quickest first."""
+    return routes.team_options(ref.upper())
+
+
+@router.get('/sos/{ref}/route', tags=['sos'])
+def sos_route(ref: str, _: Principal = Depends(current_user)):
+    """Road route team -> caller -> hospital for the present weather, rivers and flood reports."""
+    return routes.for_sos(ref.upper())
+
+
 @router.patch('/sos/{ref}/status', tags=['sos'])
 def sos_status(ref: str, body: StatusIn, request: Request, user: Principal = Depends(require('responder'))):
     return sos.change_status(ref.upper(), body.status, body.note, body.version, user, _rid(request))
@@ -224,6 +236,34 @@ def ingest(body: dict = Body(...), device: Device = Depends(current_device)):
     return telemetry.ingest(device, body)
 
 
+@router.post('/telemetry/open', tags=['telemetry'])
+def ingest_open(body: dict = Body(...), device: Device = Depends(current_device)):
+    """Any wearable, any OS: timestamped readings (docs/ANY_WEARABLE.md)."""
+    return telemetry.ingest_open(device, body)
+
+
+@router.get('/telemetry/open/me', tags=['telemetry'])
+def open_device(device: Device = Depends(current_device)):
+    """What the wearer's page needs to start: whose key this is, the server clock, and the cloud options."""
+    return google_health.describe(device)
+
+
+@router.post('/telemetry/open/google/start', tags=['telemetry'])
+def google_start(device: Device = Depends(current_device)):
+    return google_health.start(device)
+
+
+@router.post('/telemetry/open/google/finish', tags=['telemetry'])
+def google_finish(body: GoogleCodeIn, device: Device = Depends(current_device)):
+    return google_health.finish(device, body.code)
+
+
+@router.delete('/telemetry/open/google', status_code=204, tags=['telemetry'])
+def google_unlink(device: Device = Depends(current_device)):
+    google_health.unlink(device.device_id)
+    return Response(status_code=204)
+
+
 @router.get('/devices', tags=['devices'])
 def devices(_: Principal = Depends(current_user)):
     return telemetry.list_devices()
@@ -231,7 +271,7 @@ def devices(_: Principal = Depends(current_user)):
 
 @router.post('/devices', status_code=201, tags=['devices'])
 def register_device(body: DeviceIn, request: Request, user: Principal = Depends(require('admin'))):
-    return telemetry.register(body.device_id, body.label, user.username, _rid(request))
+    return telemetry.register(body.device_id, body.label, user.username, _rid(request), body.kind)
 
 
 @router.post('/devices/{device_id}/rotate-key', tags=['devices'])
@@ -294,6 +334,80 @@ def weather_forecast(hours: int = Query(48, ge=1, le=48), _: Principal = Depends
 @router.get('/weather/model', tags=['weather'])
 def weather_model(_: Principal = Depends(current_user)):
     return WEATHER.get_card()
+
+
+# ─── flood replay (past floods; never touches live data) ────────────────────
+
+@router.get('/replay/events', tags=['replay'])
+def replay_events(_: Principal = Depends(current_user)):
+    return replay.events()
+
+
+@router.get('/replay/{event_id}', tags=['replay'])
+def replay_frame(event_id: str, at: str = Query(max_length=40), _: Principal = Depends(current_user)):
+    return replay.frame(event_id, at)
+
+
+# ─── demo control (admin, never in production) ──────────────────────────────
+
+def _demo(request: Request, authorization: str = Header(default=''), user: Principal = Depends(require('admin'))):
+    """The demo laboratory acts through this server's own API with the caller's token."""
+    if _cfg.is_production:
+        raise NotFound('Not available in production')
+    from ..services import demo
+    demo.DEMO.attach(request.scope.get('server'), authorization.partition(' ')[2])
+    return demo.DEMO
+
+
+@router.get('/demo', tags=['demo'])
+def demo_status(demo=Depends(_demo)):
+    return demo.view()
+
+
+@router.get('/demo/options', tags=['demo'])
+def demo_options(demo=Depends(_demo)):
+    return demo.options()
+
+
+@router.post('/demo/wearers', status_code=201, tags=['demo'])
+def demo_add(body: DemoWearerIn, demo=Depends(_demo)):
+    return demo.add(body.recording, body.speed, body.with_request)
+
+
+@router.patch('/demo/wearers/{device_id}', tags=['demo'])
+def demo_change(device_id: str, body: DemoChangeIn, demo=Depends(_demo)):
+    return demo.change(device_id, body.model_dump(exclude_unset=True))
+
+
+@router.delete('/demo/wearers/{device_id}', status_code=204, tags=['demo'])
+def demo_remove(device_id: str, demo=Depends(_demo)):
+    demo.remove(device_id)
+    return Response(status_code=204)
+
+
+@router.post('/demo/requests', status_code=201, tags=['demo'])
+def demo_request(body: DemoRequestIn, demo=Depends(_demo)):
+    return demo.request(body.model_dump(exclude_none=True))
+
+
+@router.post('/demo/teams', tags=['demo'])
+def demo_teams(on_duty: bool = Body(embed=True), demo=Depends(_demo)):
+    return demo.teams(on_duty)
+
+
+@router.post('/demo/scenarios', status_code=202, tags=['demo'])
+def demo_run(body: DemoRunIn, demo=Depends(_demo)):
+    return demo.start(body.ids, body.speed)
+
+
+@router.delete('/demo/scenarios', tags=['demo'])
+def demo_cancel(demo=Depends(_demo)):
+    return demo.cancel()
+
+
+@router.post('/demo/end', tags=['demo'])
+def demo_end(demo=Depends(_demo), user: Principal = Depends(require('admin'))):
+    return demo.end(user.username)
 
 
 # ─── analytics ─────────────────────────────────────────────────────────────

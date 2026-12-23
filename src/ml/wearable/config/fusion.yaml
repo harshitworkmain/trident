@@ -43,6 +43,12 @@ cardiac:
   tachy_bpm: 180
   rhythm_p: 0.8                      # rhythm head P(abnormal)
 
+rhythm:                              # what staff are shown, never an alarm (docs/ANY_WEARABLE.md)
+  window_frames: 40                  # = the rhythm head's window, 60 s
+  trusted_share: 0.75                # optical beats: this much of the window needs a trusted heart rate
+  moving_share: 0.25                 # more movement than this blurs the gaps between beats
+  notice_s: 60                       # clearly irregular for this long -> a low-level notice
+
 hypoxia:
   spo2_low: 90
   drop_pct: 2.0                      # fall of > 2 % within drop_window_s

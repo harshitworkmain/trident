@@ -66,7 +66,8 @@ An in-process scheduler (`app/jobs/`) runs periodic jobs. Leader election uses a
 
 | Job | Interval | Purpose |
 |---|---|---|
-| `weather_refresh` | 30 min | Pull Open-Meteo observations and recompute the forecast; publish to `weather` |
+| `weather_refresh` | 15 min (2 min after a failure) | Pull Open-Meteo observations, correct the model against the last 28 days, recompute the forecast; publish to `weather` |
+| `rescue_routes` | 30 s | Recompute the route of open requests whose conditions changed; a new path adds a note and publishes `route` on `sos` |
 | `device_liveness` | 15 s | Mark a device offline after 30 s without frames; open an alert for a device that is in a critical state |
 | `sos_auto_triage` | 10 s | Score pending SOS (form plus linked wearable state) and auto-assign by capacity |
 | `alert_escalation` | 30 s | Escalate a critical alert not acknowledged within 2 min |
@@ -142,11 +143,13 @@ An in-process scheduler (`app/jobs/`) runs periodic jobs. Leader election uses a
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/sos` | public | Body below → `{reference_id, tracking_token, priority, status}` |
-| GET | `/sos/track/{ref}?token=` | public | `{reference_id, status, priority, created_at, updated_at, team_name?, eta_min?, history:[{status, at}]}` |
+| GET | `/sos/track/{ref}?token=` | public | `{reference_id, status, priority, created_at, updated_at, team_name?, eta_min?, eta_from?, history:[{status, at}]}` |
 | GET | `/sos` | staff | Filters: `status`, `priority_min`, `type`, `q`, `since` |
 | GET | `/sos/{ref}` | staff | Full record + `history`, `notes`, `assignments`, `linked_device` |
 | PATCH | `/sos/{ref}/status` | dispatcher+, responder on own team | `{status, note?, version}` |
 | POST | `/sos/{ref}/assign` | dispatcher+ | `{team_id, version}` |
+| GET | `/sos/{ref}/team-times` | staff | `[{team_id, minutes, distance_m, flooded_m}]`, quickest first; empty when the caller shared no location |
+| GET | `/sos/{ref}/route` | staff | Road route team → caller → hospital for the present conditions: `approach`, `exit`, `alternatives`, `reasons`, `weather_live`, `changed_at`. 422 `no_location`, `no_route`, `closed` |
 | POST | `/sos/{ref}/notes` | staff (not viewer) | `{text}` |
 | POST | `/sos/{ref}/reallocate` | dispatcher+ | `{team_id, from_reference_id, version, from_version}`: atomically moves a team from a lower-priority request that is `assigned` (not yet en route) |
 | GET | `/dispatch/capacity` | staff | `{status: ok\|strained\|exhausted, teams_free, teams_total, waiting[], suggestions[], updated_at}`, also pushed on WS topic `system` (`event: capacity`) |
@@ -203,6 +206,21 @@ SOS records also carry:
 
 - Commands are marked `delivered` when they are returned, and `acked` when their ids come back in `acks`.
 - `POST /api/telemetry/wearable` (outside v1) remains a legacy alias for v1 firmware.
+
+**Any other wearable (device auth, key of a device registered with `kind: "open"`)**: format, limits and
+states in [ANY_WEARABLE.md](ANY_WEARABLE.md). Band keys are refused here, and open keys on `/telemetry` (403).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/telemetry/open` | `{format: "trident.open/1", session_id?, device?, samples: [...], sos?}` → `{accepted, duplicates, samples: {samples, used, ignored}, state, checks, server_time_ms, sos?}` |
+| GET | `/telemetry/open/me` | `{device_id, label, server_time_ms, google_health: {enabled, linked, synced_to, error}}` |
+| POST | `/telemetry/open/google/start` | `{url, state}`; 503 when Google Health is not configured |
+| POST | `/telemetry/open/google/finish` | `{code}`, after the page has checked `state` |
+| DELETE | `/telemetry/open/google` | Forgets and revokes the Google sign-in |
+
+`POST /devices` takes `kind` (`band`, the default, or `open`). Open devices also return `source`, `checks`,
+`battery_pct`, `accuracy_m` and `seen` (epoch seconds per signal); `state.risk` is null while the state is
+`NOT_ASSESSED` or `LIMITED`. Commands to an open device are refused with 409.
 
 **Staff endpoints**
 
@@ -296,6 +314,18 @@ SOS records also carry:
 | GET | `/public-data/rivers` | |
 | GET | `/public/summary` | Public; the landing-page strip |
 
+### Demo control (admin; 404 in production)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/demo`, `/demo/options` | Wearers, scenario results and log; recordings, signals and scenarios to choose from |
+| POST, PATCH, DELETE | `/demo/wearers`, `/demo/wearers/{device_id}` | Start a wearer; inject signals, cut the connection, press SOS; stop |
+| POST | `/demo/requests`, `/demo/teams` | Send a web request or SMS; all teams off or back on duty |
+| POST, DELETE | `/demo/scenarios` | Run scenarios; stop them |
+| POST | `/demo/end` | Stop everything and delete the demo's records |
+
+The demo acts as an HTTP client of this same API (`demo/lab.py`): device keys for readings, the public form for requests, the admin's token for the steps a dispatcher would take. Nothing writes a health state, a priority or an assignment directly.
+
 ### Health
 
 `GET /healthz`, `/readyz` and `/metrics`, all outside `/api/v1`.
@@ -339,7 +369,7 @@ svc.model_card()                            # the /weather/model payload
 
 `python -m src.backend.app.tools.simulate`:
 - registers virtual wearables
-- streams real recorded sessions (PPG-DaLiA, WESAD, a HIFD fall followed by stillness) through `POST /api/v1/telemetry`, at real time or faster
+- streams real recorded sessions (Stress-Predict, a HIFD fall followed by stillness; never used to train a served model) through `POST /api/v1/telemetry`, at real time or faster
 - uses device keys, so the stream takes the same path as real hardware: auth, schema parse, Tier-1 heads, fusion, alerts and WebSocket
 
 Every frame is real recorded data passed through the device emulator. Nothing is invented.

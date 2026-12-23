@@ -15,7 +15,7 @@ export function SosFlags({ r, now, size }: { r: SosRecord; now: number; size?: '
   if (!source && !r.duplicate_of && (wait === null || wait < 1) && !awaiting) return null;
   return (
     <span className="sos-flags">
-      {source && <Chip tone="info" size={size} title={source === 'wearable' ? 'Raised from a wearable band (SOS button or health alert)' : `Received by ${SOURCE_LABEL[source] ?? source}`}>{SOURCE_LABEL[source] ?? source}</Chip>}
+      {source && <Chip tone="info" size={size} title={source === 'wearable' ? 'Raised from a wearable (SOS button or health alert)' : `Received by ${SOURCE_LABEL[source] ?? source}`}>{SOURCE_LABEL[source] ?? source}</Chip>}
       {awaiting && <Chip tone="warning" size={size} title="Urgent and unassigned because no team has free capacity">Awaiting resources</Chip>}
       {wait !== null && wait >= 1 && (
         <Chip tone={waitingTone(r.priority, wait)} size={size}

@@ -1,0 +1,184 @@
+% Needs \usepackage{booktabs}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Final model for each head, out-of-fold on unseen subjects after calibration.}\label{tab:table1_final_models}
+\begin{tabular}{llllllllll}
+\toprule
+Head & Model & Windows & Macro F1 (95\% CI) & AUROC (95\% CI) & Sensitivity & Specificity & PPV & ECE & Threshold \\
+\midrule
+Stress & MiniRocket & 5,268 & 0.935 (0.889--0.970) & 0.985 (0.968--0.998) & 0.945 & 0.944 & 0.878 & 0.008 & 0.33 \\
+Fall & Extra-Trees + 1D-CNN & 561,095 & 0.867 (0.843--0.886) & 0.994 (0.987--0.998) & 0.614 & 0.999 & 0.920 & 0.001 & 0.72 \\
+Activity & Extra-Trees & 90,349 & 0.801 (0.778--0.820) & 0.953 (0.945--0.959) & -- & -- & -- & 0.011 & argmax \\
+HR-trust & 1D-CNN + Extra-Trees & 72,003 & 0.768 (0.742--0.792) & 0.872 (0.852--0.891) & 0.792 & 0.775 & 0.880 & 0.004 & 0.59 \\
+Rhythm & 1D-CNN & 126,579 & 0.932 (0.915--0.949) & 0.977 (0.964--0.988) & 0.900 & 0.961 & 0.947 & 0.008 & 0.61 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Stage 1: all candidates with default settings, 5-fold cross-validation by subject, threshold 0.5.}\label{tab:table2_tournament_stage1}
+\begin{tabular}{lllllllllllll}
+\toprule
+Head & Model & Macro F1 (mean $\pm$ SD) & Balanced acc. & AUROC & AP & Sensitivity & Specificity & Log-loss & ECE & Fit (s/fold) & Latency (ms) & Size (KB) \\
+\midrule
+Stress & MiniRocket & 0.932 $\pm$ 0.049 & 0.928 & 0.989 & 0.974 & 0.887 & 0.969 & 0.143 & 0.023 & 3.6 & 6.84 & 44 \\
+Stress & Extra-Trees & 0.893 $\pm$ 0.067 & 0.897 & 0.976 & 0.953 & 0.858 & 0.935 & 0.201 & 0.053 & 0.5 & 37.57 & 4162 \\
+Stress & MLP & 0.884 $\pm$ 0.072 & 0.890 & 0.947 & 0.919 & 0.860 & 0.919 & 0.272 & 0.026 & 2.0 & 0.61 & 53 \\
+Stress & Logistic reg. & 0.873 $\pm$ 0.078 & 0.870 & 0.956 & 0.908 & 0.797 & 0.942 & 0.338 & 0.062 & 0.0 & 0.39 & 2 \\
+Stress & 1D-CNN & 0.873 $\pm$ 0.080 & 0.878 & 0.945 & 0.914 & 0.842 & 0.914 & 0.288 & 0.028 & 4.1 & 0.63 & 67 \\
+Stress & LightGBM & 0.856 $\pm$ 0.082 & 0.866 & 0.952 & 0.908 & 0.827 & 0.905 & 0.459 & 0.092 & 0.4 & 1.56 & 777 \\
+Stress & XGBoost & 0.850 $\pm$ 0.085 & 0.862 & 0.952 & 0.907 & 0.830 & 0.894 & 0.415 & 0.090 & 0.6 & 1.04 & 363 \\
+Fall & Extra-Trees & 0.868 $\pm$ 0.024 & 0.900 & 0.990 & 0.817 & 0.805 & 0.995 & 0.024 & 0.005 & 10.7 & 8.01 & 19778 \\
+Fall & 1D-CNN & 0.835 $\pm$ 0.037 & 0.978 & 0.995 & 0.917 & 0.967 & 0.988 & 0.034 & 0.003 & 231.0 & 0.52 & 66 \\
+Fall & XGBoost & 0.820 $\pm$ 0.039 & 0.948 & 0.992 & 0.849 & 0.908 & 0.988 & 0.036 & 0.003 & 12.7 & 0.41 & 1062 \\
+Fall & LightGBM & 0.819 $\pm$ 0.038 & 0.948 & 0.991 & 0.848 & 0.908 & 0.988 & 0.037 & 0.004 & 6.4 & 0.57 & 1023 \\
+Fall & MLP & 0.722 $\pm$ 0.038 & 0.966 & 0.993 & 0.820 & 0.962 & 0.970 & 0.079 & 0.004 & 55.1 & 0.41 & 47 \\
+Fall & Logistic reg. & 0.691 $\pm$ 0.034 & 0.955 & 0.988 & 0.696 & 0.947 & 0.963 & 0.137 & 0.013 & 2.1 & 0.36 & 2 \\
+Activity & Extra-Trees & 0.799 $\pm$ 0.018 & 0.809 & 0.953 & 0.845 & -- & -- & 0.323 & 0.026 & 20.6 & 30.96 & 149040 \\
+Activity & LightGBM & 0.780 $\pm$ 0.019 & 0.815 & 0.950 & 0.835 & -- & -- & 0.356 & 0.014 & 11.8 & 1.99 & 3021 \\
+Activity & XGBoost & 0.779 $\pm$ 0.022 & 0.816 & 0.950 & 0.837 & -- & -- & 0.360 & 0.010 & 14.0 & 1.66 & 3233 \\
+Activity & 1D-CNN & 0.765 $\pm$ 0.026 & 0.817 & 0.948 & 0.831 & -- & -- & 0.399 & 0.013 & 113.1 & 0.62 & 67 \\
+Activity & MLP & 0.763 $\pm$ 0.022 & 0.810 & 0.943 & 0.818 & -- & -- & 0.407 & 0.012 & 53.6 & 0.71 & 48 \\
+Activity & MiniRocket & 0.746 $\pm$ 0.018 & 0.799 & 0.940 & 0.799 & -- & -- & 0.419 & 0.009 & 124.9 & 8.00 & 56 \\
+Activity & Logistic reg. & 0.735 $\pm$ 0.011 & 0.781 & 0.924 & 0.781 & -- & -- & 0.472 & 0.045 & 0.9 & 0.49 & 2 \\
+HR-trust & 1D-CNN & 0.756 $\pm$ 0.012 & 0.793 & 0.871 & 0.938 & 0.727 & 0.858 & 0.445 & 0.036 & 38.4 & 0.58 & 67 \\
+HR-trust & Extra-Trees & 0.752 $\pm$ 0.009 & 0.770 & 0.860 & 0.931 & 0.783 & 0.756 & 0.439 & 0.012 & 6.3 & 36.43 & 277997 \\
+HR-trust & XGBoost & 0.747 $\pm$ 0.009 & 0.775 & 0.858 & 0.930 & 0.746 & 0.804 & 0.459 & 0.033 & 1.9 & 0.65 & 1137 \\
+HR-trust & LightGBM & 0.746 $\pm$ 0.010 & 0.775 & 0.859 & 0.931 & 0.743 & 0.808 & 0.458 & 0.035 & 1.0 & 0.72 & 1008 \\
+HR-trust & MLP & 0.742 $\pm$ 0.009 & 0.780 & 0.862 & 0.932 & 0.711 & 0.848 & 0.465 & 0.038 & 12.6 & 0.51 & 47 \\
+HR-trust & MiniRocket & 0.736 $\pm$ 0.006 & 0.762 & 0.841 & 0.923 & 0.741 & 0.783 & 0.495 & 0.031 & 18.4 & 2.73 & 42 \\
+HR-trust & Logistic reg. & 0.726 $\pm$ 0.006 & 0.752 & 0.830 & 0.918 & 0.733 & 0.772 & 0.514 & 0.017 & 0.2 & 0.51 & 2 \\
+Rhythm & 1D-CNN & 0.923 $\pm$ 0.034 & 0.932 & 0.978 & 0.974 & 0.930 & 0.935 & 0.180 & 0.014 & 233.5 & 0.65 & 65 \\
+Rhythm & MiniRocket & 0.901 $\pm$ 0.043 & 0.914 & 0.971 & 0.960 & 0.928 & 0.901 & 0.220 & 0.014 & 64.6 & 7.68 & 43 \\
+Rhythm & MLP & 0.896 $\pm$ 0.042 & 0.908 & 0.966 & 0.960 & 0.904 & 0.912 & 0.236 & 0.014 & 14.6 & 0.78 & 49 \\
+Rhythm & XGBoost & 0.891 $\pm$ 0.042 & 0.904 & 0.964 & 0.957 & 0.908 & 0.900 & 0.251 & 0.025 & 3.8 & 0.64 & 1167 \\
+Rhythm & LightGBM & 0.891 $\pm$ 0.042 & 0.903 & 0.965 & 0.959 & 0.907 & 0.900 & 0.246 & 0.024 & 2.2 & 0.92 & 1020 \\
+Rhythm & Extra-Trees & 0.890 $\pm$ 0.046 & 0.903 & 0.965 & 0.958 & 0.909 & 0.897 & 0.245 & 0.011 & 5.8 & 35.81 & 132148 \\
+Rhythm & Logistic reg. & 0.880 $\pm$ 0.050 & 0.894 & 0.954 & 0.929 & 0.903 & 0.885 & 0.274 & 0.018 & 0.5 & 0.38 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Stage 2: the two finalists of each head after nested tuning.}\label{tab:table3_tournament_stage2}
+\begin{tabular}{lllllllllllll}
+\toprule
+Head & Model & Macro F1 (mean $\pm$ SD) & Balanced acc. & AUROC & AP & Sensitivity & Specificity & Log-loss & ECE & Fit (s/fold) & Latency (ms) & Size (KB) \\
+\midrule
+Stress & MiniRocket & 0.936 $\pm$ 0.046 & 0.930 & 0.989 & 0.973 & 0.885 & 0.975 & 0.152 & 0.023 & 3.0 & 6.89 & 25 \\
+Stress & Extra-Trees & 0.885 $\pm$ 0.091 & 0.886 & 0.967 & 0.941 & 0.823 & 0.950 & 0.231 & 0.054 & 0.4 & 46.65 & 8846 \\
+Fall & Extra-Trees & 0.875 $\pm$ 0.021 & 0.871 & 0.988 & 0.820 & 0.746 & 0.997 & 0.021 & 0.004 & 5.6 & 4.93 & 12840 \\
+Fall & 1D-CNN & 0.841 $\pm$ 0.035 & 0.977 & 0.995 & 0.911 & 0.965 & 0.989 & 0.031 & 0.003 & 239.3 & 0.64 & 66 \\
+Activity & Extra-Trees & 0.799 $\pm$ 0.017 & 0.798 & 0.953 & 0.846 & -- & -- & 0.313 & 0.022 & 2.6 & 5.24 & 103223 \\
+Activity & LightGBM & 0.792 $\pm$ 0.017 & 0.787 & 0.949 & 0.837 & -- & -- & 0.400 & 0.062 & 10.8 & 1.86 & 18057 \\
+HR-trust & 1D-CNN & 0.755 $\pm$ 0.014 & 0.791 & 0.870 & 0.938 & 0.729 & 0.853 & 0.442 & 0.033 & 42.6 & 0.67 & 67 \\
+HR-trust & Extra-Trees & 0.750 $\pm$ 0.011 & 0.766 & 0.858 & 0.930 & 0.791 & 0.740 & 0.439 & 0.010 & 4.7 & 25.95 & 134755 \\
+Rhythm & 1D-CNN & 0.923 $\pm$ 0.034 & 0.932 & 0.978 & 0.974 & 0.930 & 0.935 & 0.180 & 0.014 & 232.4 & 0.56 & 65 \\
+Rhythm & MiniRocket & 0.901 $\pm$ 0.043 & 0.914 & 0.971 & 0.960 & 0.928 & 0.901 & 0.220 & 0.014 & 65.1 & 6.14 & 43 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Final models per dataset, and on external datasets never used in training.}\label{tab:table4_per_dataset_external}
+\begin{tabular}{lllllll}
+\toprule
+Head & Dataset & Test type & Macro F1 (95\% CI) & AUROC & Sensitivity & Specificity \\
+\midrule
+Stress & WESAD & Cross-validation & 0.935 (0.889--0.970) & 0.985 & 0.945 & 0.944 \\
+Stress & Stress-Predict & External & 0.521 (0.479--0.559) & 0.589 & 0.667 & 0.459 \\
+Fall & SisFall & Cross-validation & 0.861 (0.834--0.885) & 0.989 & 0.637 & 0.995 \\
+Fall & UP-Fall & Cross-validation & 0.704 (0.645--0.761) & 0.940 & 0.274 & 1.000 \\
+Fall & HIFD & External & 0.716 (0.678--0.753) & 0.974 & 0.337 & 0.991 \\
+Activity & Capture-24 & Cross-validation & 0.732 (0.713--0.750) & 0.937 & -- & -- \\
+Activity & PPG-DaLiA & Cross-validation & 0.903 (0.863--0.934) & 0.980 & -- & -- \\
+Activity & PAMAP2 & External & 0.590 (0.562--0.616) & 0.886 & -- & -- \\
+HR-trust & PPG-DaLiA & Cross-validation & 0.755 (0.722--0.790) & 0.858 & 0.751 & 0.798 \\
+HR-trust & WESAD & Cross-validation & 0.784 (0.757--0.803) & 0.892 & 0.850 & 0.734 \\
+Rhythm & AFDB & Cross-validation & 0.937 (0.885--0.969) & 0.970 & 0.887 & 0.976 \\
+Rhythm & LTAFDB & Cross-validation & 0.936 (0.913--0.955) & 0.983 & 0.914 & 0.964 \\
+Rhythm & MIT-BIH & Cross-validation & 0.832 (0.705--0.904) & 0.931 & 0.758 & 0.942 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Confusion counts of every binary candidate at Stage 1, threshold 0.5.}\label{tab:table5_confusion_counts}
+\begin{tabular}{llllll}
+\toprule
+Head & Model & True positives & False positives & False negatives & True negatives \\
+\midrule
+Stress & MiniRocket & 1,396 & 113 & 178 & 3,581 \\
+Stress & Extra-Trees & 1,351 & 240 & 223 & 3,454 \\
+Stress & MLP & 1,354 & 299 & 220 & 3,395 \\
+Stress & Logistic reg. & 1,255 & 214 & 319 & 3,480 \\
+Stress & 1D-CNN & 1,325 & 316 & 249 & 3,378 \\
+Stress & LightGBM & 1,302 & 352 & 272 & 3,342 \\
+Stress & XGBoost & 1,306 & 391 & 268 & 3,303 \\
+Fall & Extra-Trees & 5,960 & 2,694 & 1,444 & 550,997 \\
+Fall & 1D-CNN & 7,161 & 6,656 & 243 & 547,035 \\
+Fall & XGBoost & 6,723 & 6,543 & 681 & 547,148 \\
+Fall & LightGBM & 6,722 & 6,620 & 682 & 547,071 \\
+Fall & MLP & 7,120 & 16,490 & 284 & 537,201 \\
+Fall & Logistic reg. & 7,008 & 20,594 & 396 & 533,097 \\
+HR-trust & 1D-CNN & 35,374 & 3,316 & 13,268 & 20,045 \\
+HR-trust & Extra-Trees & 38,083 & 5,690 & 10,559 & 17,671 \\
+HR-trust & XGBoost & 36,278 & 4,572 & 12,364 & 18,789 \\
+HR-trust & LightGBM & 36,118 & 4,494 & 12,524 & 18,867 \\
+HR-trust & MLP & 34,606 & 3,555 & 14,036 & 19,806 \\
+HR-trust & MiniRocket & 36,036 & 5,071 & 12,606 & 18,290 \\
+HR-trust & Logistic reg. & 35,637 & 5,318 & 13,005 & 18,043 \\
+Rhythm & 1D-CNN & 51,918 & 4,624 & 3,899 & 66,138 \\
+Rhythm & MiniRocket & 51,789 & 7,005 & 4,028 & 63,757 \\
+Rhythm & MLP & 50,444 & 6,239 & 5,373 & 64,523 \\
+Rhythm & XGBoost & 50,667 & 7,085 & 5,150 & 63,677 \\
+Rhythm & LightGBM & 50,630 & 7,091 & 5,187 & 63,671 \\
+Rhythm & Extra-Trees & 50,729 & 7,266 & 5,088 & 63,496 \\
+Rhythm & Logistic reg. & 50,420 & 8,165 & 5,397 & 62,597 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Macro F1 of every candidate in each Stage 1 fold.}\label{tab:table6_fold_scores}
+\begin{tabular}{lllllll}
+\toprule
+Head & Model & Fold 1 & Fold 2 & Fold 3 & Fold 4 & Fold 5 \\
+\midrule
+Stress & Logistic reg. & 0.782 & 0.972 & 0.807 & 0.850 & 0.957 \\
+Stress & XGBoost & 0.899 & 0.804 & 0.828 & 0.734 & 0.983 \\
+Stress & LightGBM & 0.916 & 0.806 & 0.853 & 0.735 & 0.969 \\
+Stress & Extra-Trees & 0.929 & 0.903 & 0.846 & 0.796 & 0.989 \\
+Stress & MLP & 0.860 & 0.949 & 0.783 & 0.846 & 0.983 \\
+Stress & 1D-CNN & 0.777 & 0.909 & 0.797 & 0.887 & 0.997 \\
+Stress & MiniRocket & 0.891 & 0.982 & 0.900 & 0.887 & 1.000 \\
+Fall & Logistic reg. & 0.712 & 0.706 & 0.628 & 0.682 & 0.726 \\
+Fall & XGBoost & 0.847 & 0.844 & 0.747 & 0.813 & 0.851 \\
+Fall & LightGBM & 0.846 & 0.837 & 0.748 & 0.811 & 0.851 \\
+Fall & Extra-Trees & 0.873 & 0.889 & 0.835 & 0.844 & 0.896 \\
+Fall & MLP & 0.745 & 0.746 & 0.658 & 0.700 & 0.762 \\
+Fall & 1D-CNN & 0.874 & 0.875 & 0.778 & 0.840 & 0.810 \\
+Activity & Logistic reg. & 0.716 & 0.736 & 0.735 & 0.748 & 0.741 \\
+Activity & XGBoost & 0.750 & 0.783 & 0.759 & 0.799 & 0.806 \\
+Activity & LightGBM & 0.753 & 0.784 & 0.762 & 0.797 & 0.802 \\
+Activity & Extra-Trees & 0.773 & 0.802 & 0.785 & 0.810 & 0.825 \\
+Activity & MLP & 0.743 & 0.765 & 0.734 & 0.782 & 0.791 \\
+Activity & 1D-CNN & 0.731 & 0.761 & 0.744 & 0.793 & 0.796 \\
+Activity & MiniRocket & 0.717 & 0.752 & 0.739 & 0.757 & 0.768 \\
+HR-trust & Logistic reg. & 0.725 & 0.720 & 0.738 & 0.727 & 0.721 \\
+HR-trust & XGBoost & 0.754 & 0.744 & 0.761 & 0.736 & 0.739 \\
+HR-trust & LightGBM & 0.754 & 0.742 & 0.760 & 0.735 & 0.739 \\
+HR-trust & Extra-Trees & 0.758 & 0.750 & 0.766 & 0.738 & 0.747 \\
+HR-trust & MLP & 0.749 & 0.747 & 0.752 & 0.732 & 0.730 \\
+HR-trust & 1D-CNN & 0.770 & 0.759 & 0.768 & 0.739 & 0.746 \\
+HR-trust & MiniRocket & 0.736 & 0.726 & 0.743 & 0.740 & 0.733 \\
+Rhythm & Logistic reg. & 0.904 & 0.920 & 0.803 & 0.840 & 0.933 \\
+Rhythm & XGBoost & 0.919 & 0.920 & 0.825 & 0.860 & 0.933 \\
+Rhythm & LightGBM & 0.919 & 0.919 & 0.824 & 0.860 & 0.933 \\
+Rhythm & Extra-Trees & 0.919 & 0.918 & 0.815 & 0.861 & 0.937 \\
+Rhythm & MLP & 0.925 & 0.916 & 0.831 & 0.865 & 0.943 \\
+Rhythm & 1D-CNN & 0.942 & 0.956 & 0.879 & 0.886 & 0.954 \\
+Rhythm & MiniRocket & 0.924 & 0.938 & 0.832 & 0.870 & 0.942 \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -48,6 +48,21 @@ def test_streaming_equals_batched_replay():
 
 
 @needs_registry
+def test_a_band_whose_sensors_all_died_is_not_called_stable():
+    from src.backend.app.tools import recordings
+    steps = recordings.load()['band'][1]['steps'][:60]
+    rt = DeviceRuntime(load_heads())
+    for i, x in enumerate(steps):
+        out = rt.step(i * FRAME_PERIOD_S, recordings.band_values(x), x['rr'])
+    assert out['ml_health_state'] == 'STABLE'
+    dead = {k: float('nan') for k in FIELD_NAMES}
+    states = [rt.step((60 + i) * FRAME_PERIOD_S, dead, [])['ml_health_state'] for i in range(40)]
+    assert states[5] == 'STABLE' and states[-1] == 'NOT_ASSESSED'      # a short gap is not a dead band
+    out = rt.step(100 * FRAME_PERIOD_S, recordings.band_values(steps[0]), steps[0]['rr'])
+    assert out['ml_health_state'] == 'STABLE'
+
+
+@needs_registry
 def test_runtime_reproduces_p4_golden_outputs():
     # golden.npz = inputs and calibrated outputs of the ONNX ensemble at P4; the runtime may serve tree
     # members from compiled forests, which must give the same probabilities

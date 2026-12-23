@@ -25,7 +25,7 @@ from ..models import Device, DeviceState, IdempotencyKey, SOSEvent, SOSRequest, 
 from ..realtime import HUB
 from ..schemas import SOSIn, device_out, event_out, sos_out
 from ..security import new_reference_id, sha256
-from . import triage
+from . import dispatch, triage
 
 TRANSITIONS = {
     'pending': {'triaged', 'assigned', 'cancelled'},
@@ -139,6 +139,22 @@ def create(body: SOSIn, idempotency_key: Optional[str], request_id: Optional[str
     return response
 
 
+def _eta(s: Session, r: SOSRequest) -> dict:
+    """Estimated arrival for the caller, from the route already computed for the control room (this page is public:
+    it never starts a computation). Before the team leaves it is the driving time; after that, what is left of it."""
+    from . import routes
+    minutes = routes.approach_minutes(r)
+    if minutes is None:
+        return {'eta_min': None, 'eta_from': None}
+    if r.status == 'en_route':
+        left = s.scalar(select(func.max(SOSEvent.created_at)).where(SOSEvent.sos_id == r.id,
+                                                                    SOSEvent.status == 'en_route'))
+        minutes -= (utcnow() - left).total_seconds() / 60 if left else 0
+        if minutes <= 0:                                   # later than estimated: no number is better than a wrong one
+            return {'eta_min': None, 'eta_from': None}
+    return {'eta_min': max(5, 5 * math.ceil(minutes / 5)), 'eta_from': 'now' if r.status == 'en_route' else 'departure'}
+
+
 def track(ref: str, token: str) -> dict:
     with read_session() as s:
         r = s.scalar(select(SOSRequest).where(SOSRequest.reference_id == ref))
@@ -150,7 +166,7 @@ def track(ref: str, token: str) -> dict:
         return {'reference_id': r.reference_id, 'status': r.status, 'priority': r.priority,
                 'created_at': sos_out(r)['created_at'], 'updated_at': sos_out(r)['updated_at'],
                 'team_name': r.team.name if r.team and r.status in TEAM_BUSY | {'resolved'} else None,
-                'eta_min': None,
+                **_eta(s, r),
                 'history': [{'status': e.status or 'assigned', 'at': event_out(e)['at']} for e in history]}
 
 
@@ -325,18 +341,22 @@ def add_note(ref: str, text: str, actor: str, request_id: Optional[str]) -> dict
 # ─── scheduled: re-triage and auto-assignment ──────────────────────────────
 
 def _best_team(s: Session, r: SOSRequest) -> Optional[Team]:
-    """Lowest relative load among available teams with capacity; AUTO_DEPLOY teams first for top priority."""
-    teams = s.scalars(select(Team).where(Team.is_available.is_(True), Team.current_load < Team.capacity)).all()
+    """The available team that can be there first on the current roads (services/dispatch.py)."""
+    from . import routes
+    teams = {t.id: t for t in s.scalars(select(Team).where(Team.is_available.is_(True),
+                                                           Team.current_load < Team.capacity)).all()}
     if not teams:
         return None
+    times = routes.team_times(s, r, list(teams.values()))
 
-    def key(t: Team):
-        auto_first = 0 if (r.priority == 1 and t.deployment_mode == 'AUTO_DEPLOY') else 1
-        dist = 0.0
-        if None not in (r.latitude, r.longitude, t.latitude, t.longitude):
-            dist = ((r.latitude - t.latitude) ** 2 + (r.longitude - t.longitude) ** 2) ** 0.5
-        return auto_first, round(t.current_load / max(t.capacity, 1), 2), dist
-    return min(teams, key=key)
+    def distance(t: Team) -> float:
+        if None in (r.latitude, r.longitude, t.latitude, t.longitude):
+            return 0.0
+        return ((r.latitude - t.latitude) ** 2 + (r.longitude - t.longitude) ** 2) ** 0.5
+    pick = dispatch.best([dispatch.Candidate(t.id, t.current_load, t.capacity, t.deployment_mode == 'AUTO_DEPLOY',
+                                             times.get(t.id, {}).get('minutes'), distance(t))
+                          for t in teams.values()], r.priority)
+    return teams[pick.id] if pick else None
 
 
 def _urgency_key(r: SOSRequest):
@@ -348,6 +368,8 @@ def auto_triage(max_priority: int) -> int:
     urgency - P1 before P2, higher score first, then first come. Requests that qualify for
     auto-dispatch but find no free team are flagged `awaiting_resources`. Returns #changes."""
     changed: List[dict] = []
+    from . import routes
+    routes.warm_up()                                       # loading the road map must not hold the write lock
     with write_tx() as s:
         open_rows = s.scalars(select(SOSRequest).where(SOSRequest.status.in_(('pending', 'triaged')))).all()
         ids = {r.device_id for r in open_rows if r.device_id and r.device_verified}
@@ -425,7 +447,7 @@ def _extreme(s: Session, r: SOSRequest) -> Optional[List[str]]:
     if r.emergency_type in WATER_DISASTERS:
         env.append(f'{r.emergency_type} emergency')
     from .weather import WEATHER
-    env += [f"{h['type'].replace('_', ' ')} warning" for h in (WEATHER.forecast or {}).get('hazards', [])
+    env += [f"{h['type'].replace('_', ' ')} warning" for h in WEATHER.live_hazards()
             if h.get('level') == 'warning']
     from . import public_data
     env += [f"{rv['name']} river rising" for rv in public_data.rivers()['items'] if rv.get('trend') == 'rising']

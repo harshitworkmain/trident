@@ -6,7 +6,7 @@ import { EMERGENCY_TYPES, type Alert, type Capacity, type CapacitySuggestion, ty
 import { alertLevelOf, allowedTransitions } from '../lib/states';
 import {
   alerts, devices, deviceSims, forecast, iso, jitter, makeSos, MIN, modelCard, newRef, nextAlertId, pick,
-  rand, sampleVitals, scoreSos, sosRows, assignEvent, teams, transitions, users, weatherCurrent, type SosRow,
+  rand, sampleVitals, scoreSos, sosRows, sosRoute, assignEvent, teams, transitions, users, weatherCurrent, type SosRow,
 } from './data';
 import { audit, auditLog, HttpError, setEmitter } from './http';
 import { rovRoute, rovStep, setVisionCamera, visionRoute, visionStep } from './rov';
@@ -153,7 +153,7 @@ function stepSim() {
     (transitions[d.device_id] ??= []).push({ state, alert_level: level, risk: d.state.risk, evidence: d.state.evidence, at: now });
     emit('devices', { event: 'state', device_id: d.device_id, summary: { state: d.state, heads: d.heads } });
     if (level === 'critical') {
-      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state, risk: d.state.risk, evidence: d.state.evidence, status: 'open', opened_at: now };
+      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state, risk: d.state.risk ?? 0, evidence: d.state.evidence, status: 'open', opened_at: now };
       alerts.unshift(a);
       emit('alerts', { event: 'opened', alert: a });
     }
@@ -186,7 +186,7 @@ function stepSim() {
       const d = pick(cands);
       d.online = false;
       emit('devices', { event: 'offline', device_id: d.device_id, summary: {} });
-      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state: 'LOST_CONTACT', risk: Math.max(0.6, d.state.risk), evidence: [`last seen 45 s ago in ${d.state.ml_health_state}`], status: 'open', opened_at: now };
+      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state: 'LOST_CONTACT', risk: Math.max(0.6, d.state.risk ?? 0), evidence: [`last seen 45 s ago in ${d.state.ml_health_state}`], status: 'open', opened_at: now };
       alerts.unshift(a);
       emit('alerts', { event: 'opened', alert: a });
       setTimeout(() => { d.online = true; emit('devices', { event: 'online', device_id: d.device_id, summary: {} }); }, 40_000);
@@ -198,7 +198,7 @@ function stepSim() {
     const cands = devices.filter((x) => x.online);
     if (cands.length) {
       const d = pick(cands);
-      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state: 'SOS_BUTTON', risk: Math.max(0.9, d.state.risk), evidence: ['SOS button held 3 s', `state ${d.state.ml_health_state}`], status: 'open', opened_at: now };
+      const a: Alert = { id: nextAlertId(), device_id: d.device_id, state: 'SOS_BUTTON', risk: Math.max(0.9, d.state.risk ?? 0), evidence: ['SOS button held 3 s', `state ${d.state.ml_health_state}`], status: 'open', opened_at: now };
       alerts.unshift(a);
       emit('alerts', { event: 'opened', alert: a });
     }
@@ -352,6 +352,13 @@ async function route(method: string, path: string, q: URLSearchParams, body: Rec
     if (term) rows = rows.filter((r) => `${r.reference_id} ${r.name} ${r.address}`.toLowerCase().includes(term));
     return [200, { items: rows.map(publicSos), next_cursor: null }];
   }
+  if (method === 'GET' && m(/^\/sos\/([^/]+)\/team-times$/)) return [200, teams.map((t, i) => ({ team_id: t.id, minutes: 12 + 9 * i, distance_m: 4000 + 2500 * i, flooded_m: 0 }))];
+  if (method === 'GET' && (g = m(/^\/sos\/([^/]+)\/route$/))) {
+    const r = findSos(decodeURIComponent(g[1]));
+    if (r.latitude == null || r.longitude == null) throw new HttpError(422, 'no_location', 'The caller did not share a location');
+    if (['resolved', 'cancelled'].includes(r.status)) throw new HttpError(422, 'closed', 'This request is closed');
+    return [200, sosRoute(r)];
+  }
   if (method === 'GET' && (g = m(/^\/sos\/([^/]+)$/))) return [200, detail(findSos(decodeURIComponent(g[1])))];
   if (method === 'PATCH' && (g = m(/^\/sos\/([^/]+)\/status$/))) {
     const r = findSos(decodeURIComponent(g[1]));
@@ -451,8 +458,9 @@ async function route(method: string, path: string, q: URLSearchParams, body: Rec
     const id = String(body.device_id ?? '').trim();
     if (!/^[A-Za-z0-9_-]{3,32}$/.test(id)) throw new HttpError(422, 'validation_error', 'device_id must be 3-32 letters, digits, - or _');
     if (devices.some((d) => d.device_id === id)) throw new HttpError(409, 'exists', `${id} is already registered`);
+    const open = body.kind === 'open';
     audit(u.username, 'device.register', id);
-    devices.push({ device_id: id, label: String(body.label || id), online: false, last_seen: null, battery_v: null, location: null, boot_id: null, state: { ml_health_state: 'STABLE', alert_level: 'none', risk: 0, evidence: [] }, heads: {} });
+    devices.push({ device_id: id, label: String(body.label || id), online: false, last_seen: null, battery_v: null, location: null, boot_id: null, kind: open ? 'open' : 'band', state: { ml_health_state: open ? 'NOT_ASSESSED' : 'STABLE', alert_level: 'none', risk: open ? null : 0, evidence: [] }, heads: {} });
     return [201, { device_id: id, api_key: `tdk_${crypto.getRandomValues(new Uint32Array(4)).join('').slice(0, 32)}` }];
   }
   if (method === 'POST' && (g = m(/^\/devices\/([^/]+)\/rotate-key$/))) {

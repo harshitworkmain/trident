@@ -155,6 +155,35 @@ export interface SosDetail extends SosRecord {
   linked_device: DeviceSummary | null;
 }
 
+/** One leg of a rescue route; `flooded_m` is the length on roads that are probably flooded now. */
+export interface RouteLeg {
+  to: string;
+  distance_m: number;
+  minutes: number;
+  flooded_m: number;
+  via: string[];
+  gap_m: number;
+  points: [number, number][];
+}
+
+/** GET /sos/{ref}/route. `approach` is set while a team is assigned or on its way. */
+export interface SosRoute {
+  reference_id: string;
+  /** When the path was last worked out; `checked_at` is when it was last confirmed as current. */
+  computed_at: string;
+  checked_at: string;
+  weather_live: boolean;
+  weather_observed_at: string | null;
+  wetness: number;
+  reasons: string[];
+  approach: RouteLeg | null;
+  exit: RouteLeg;
+  alternatives: Omit<RouteLeg, 'points'>[];
+  changed_at: string | null;
+  changed_legs: ('approach' | 'exit')[];
+  attribution: string;
+}
+
 export interface SosTrack {
   reference_id: string;
   status: SosStatus;
@@ -163,6 +192,8 @@ export interface SosTrack {
   updated_at: string;
   team_name?: string | null;
   eta_min?: number | null;
+  /** `departure`: driving time once the team leaves; `now`: what is left of it. */
+  eta_from?: 'departure' | 'now' | null;
   history: { status: SosStatus; at: string }[];
 }
 
@@ -172,6 +203,8 @@ export interface LatLng {
   lat: number;
   lng: number;
 }
+
+export interface TeamTime { team_id: number; minutes: number; distance_m: number; flooded_m: number }
 
 export interface Team {
   id: number | string;
@@ -221,11 +254,19 @@ export interface Heads {
 export interface DeviceState {
   ml_health_state: HealthState;
   alert_level: AlertLevel;
-  risk: number;
+  /** Null while an `open` device has no verdict (NOT_ASSESSED, LIMITED). */
+  risk: number | null;
   evidence: string[];
 }
 
+/** Something staff should see that is not an alarm. */
+export interface Notice { code: string; text: string }
+/** `unclear`: the beats were not measured well enough to say (movement, or an untrusted optical heart rate). */
+export type Rhythm = 'regular' | 'irregular' | 'unclear' | null;
+
 export interface DeviceSummary {
+  rhythm?: Rhythm;
+  notices?: Notice[];
   device_id: string;
   label: string;
   online: boolean;
@@ -235,7 +276,39 @@ export interface DeviceSummary {
   state: DeviceState;
   heads: Heads;
   boot_id?: string | null;
+  /** `band` is the TRIDENT band; `open` is any other wearable (docs/ANY_WEARABLE.md). The rest is for `open`. */
+  kind?: 'band' | 'open';
+  source?: { vendor?: string; model?: string; os?: string; app?: string; interval_s?: number };
+  /** States that can be raised from what the device sends right now. */
+  checks?: HealthState[];
+  battery_pct?: number | null;
+  accuracy_m?: number | null;
+  vitals?: { bpm: number | null; spo2: number | null; temp_skin_c: number | null; eda_us: number | null };
 }
+
+/** One timestamped reading of the `trident.open/1` format. */
+export interface OpenSample {
+  type: string;
+  t: number;
+  value?: number | boolean;
+  [k: string]: unknown;
+}
+export interface OpenBatch {
+  format: 'trident.open/1';
+  session_id: string;
+  device: Record<string, unknown>;
+  samples: OpenSample[];
+  sos?: { press_id: number; active?: boolean; cancelled?: boolean };
+}
+export interface OpenResponse {
+  accepted: number;
+  state: { ml_health_state: HealthState; alert_level: AlertLevel };
+  checks: HealthState[];
+  sos?: { reference_id: string; press_id: number; cancelled: boolean };
+}
+export interface GoogleHealth { enabled: boolean; linked: boolean; synced_to: string | null; error: string | null }
+/** GET /telemetry/open/me */
+export interface OpenDevice { device_id: string; label: string; server_time_ms: number; google_health: GoogleHealth }
 
 /** devices topic, event=frame: throttled to one per device per 1.5 s. */
 export interface FrameSummary {
@@ -248,7 +321,7 @@ export interface FrameSummary {
   lat: number | null;
   lng: number | null;
   state: HealthState;
-  risk: number;
+  risk: number | null;
   heads: Heads;
   alert_level?: AlertLevel; // assumed, derived client-side when absent
 }
@@ -276,7 +349,7 @@ export interface FlatFrame {
 export interface StateTransition {
   state: HealthState;
   alert_level: AlertLevel;
-  risk: number;
+  risk: number | null;
   evidence: string[];
   at: string;
 }
@@ -322,7 +395,9 @@ export interface WeatherCurrent {
   wind_ms: number | null;
   gust_ms?: number | null;
   pressure_hpa: number | null;
-  source: 'open-meteo' | 'offline-csv' | string;
+  source: 'open-meteo' | 'open-meteo-saved' | 'offline-csv' | string;
+  /** Observations are hours old: shown, but not used for hazards or routes. */
+  stale?: boolean;
 }
 
 export interface Quantiles {
@@ -344,14 +419,95 @@ export interface Hazard {
   from: string;
   to: string;
   reason: string;
+  /** `agencies`: seen by the weather agencies' forecasts, not by the Trident model. */
+  source?: 'agencies';
 }
 
 export interface Forecast {
+  /** Rain expected by ECMWF, NOAA and DWD; null when they could not be reached. */
+  agencies?: { items: { name: string; rain_24h_mm: number; rain_48h_mm: number }[]; attribution: string } | null;
   site: string | { name: string };
   generated_at: string;
   model_version: string;
   horizon: ForecastStep[];
   hazards: Hazard[];
+  stale?: boolean;
+  /** Correction learned from the last weeks of live weather; `shift_p50` is variable -> hours ahead -> change. */
+  calibration?: { live: boolean; window_days: number; shift_p50: Record<string, Record<string, number>> };
+}
+
+/** GET /replay/events: a past flood. `steps` has one entry per selectable hour. */
+export interface ReplayEvent {
+  id: string;
+  title: string;
+  /** First and last day, in India. */
+  start: string;
+  end: string;
+  note: string | null;
+  sources: { title: string; url: string }[];
+  peak_at: string;
+  steps: { at: string; rain_mm: number; wetness: number; open: number; waiting: number }[];
+}
+
+export interface ReplayRequest {
+  reference_id: string;
+  area: string;
+  lat: number;
+  lng: number;
+  status: SosStatus;
+  priority: number;
+  priority_score: number;
+  priority_reasons: string[];
+  people_to_rescue: number;
+  team: string | null;
+  /** When the team should get there; null while waiting for one and once it is there. */
+  arrives_at: string | null;
+  created_at: string;
+  wearable: string | null;
+  /** `normal` is the dry-day way out; its `flooded_m` is how much of it is probably flooded now. */
+  route: { approach: RouteLeg | null; exit: RouteLeg; normal: RouteLeg; rerouted: boolean } | null;
+}
+
+export interface ReplayWearable {
+  reference_id: string;
+  kind: string;
+  area: string;
+  lat: number;
+  lng: number;
+  state: HealthState;
+  alert_level: AlertLevel;
+  risk: number;
+  evidence: string[];
+  bpm: number | null;
+  spo2: number | null;
+  temp_skin_c: number | null;
+  eda_us: number | null;
+  /** The rhythm model's probability of an irregular heartbeat, when the device sends beat intervals. */
+  irregular_rhythm: number | null;
+  rhythm: Rhythm;
+  notices: Notice[];
+  alarm: boolean;
+  /** The last two minutes of the recording, one value per 1.5 s. */
+  series: Record<'bpm' | 'spo2' | 'acc_max_g', (number | null)[]>;
+  source: { title: string; url: string; people: string; subject: string; note: string | null };
+}
+
+/** GET /replay/{event}?at=: the models and rules run on the records up to `at`; `outcome` is what followed. */
+export interface ReplayFrame {
+  event: string;
+  at: string;
+  current: WeatherCurrent;
+  forecast: Forecast;
+  outcome: Record<ForecastVar, (number | null)[]> & { rain_24h_mm: number };
+  wetness: number;
+  conditions: string[];
+  rivers: { name: string; lat: number; lng: number; discharge_m3s: number | null; level: number }[];
+  requests: ReplayRequest[];
+  wearables: ReplayWearable[];
+  rescued: number;
+  teams: { name: string; lat: number; lng: number; load: number; capacity: number }[];
+  note: string | null;
+  attribution: string;
 }
 
 /** /weather/model is loosely specified; we render known keys and fall back to a key/value dump. */
@@ -662,7 +818,10 @@ export interface WsEvent<T = unknown> {
   data: T;
 }
 
-export type SosEventData = { event: 'created' | 'updated' | 'assigned' | 'note'; sos: SosRecord };
+export type SosEventData =
+  | { event: 'created' | 'updated' | 'assigned' | 'note'; sos: SosRecord }
+  /** The rescue route took a new path; fetch it with GET /sos/{ref}/route. */
+  | { event: 'route'; reference_id: string; computed_at: string; sos?: undefined };
 export type AlertEventData = { event: 'opened' | 'acked' | 'resolved' | 'escalated'; alert: Alert };
 export type DeviceEventData = {
   event: 'frame' | 'state' | 'online' | 'offline';
@@ -678,3 +837,34 @@ export type RovEventData =
   | { event: 'telemetry' | 'deployed' | 'recalled' | 'stopped' | 'control' | 'mode'; rov: Rov }
   /** About twice a second while a vision feed runs; `rov_id` is the unit's id as a string. */
   | { event: 'vision'; rov_id: string; vision: RovVision; rov?: undefined };
+
+// ─── Demo control (admin) ────────────────────────────────────────────────────
+
+export interface DemoScenario { id: string; title: string; group: string; expected: string; source: 'recorded' | 'injected' | 'none'; seconds: number; script_only: boolean }
+/** GET /demo/options */
+export interface DemoOptions {
+  recordings: { id: string; kind: string; device: 'band' | 'open'; label: string; minutes: number; dataset: string; url: string }[];
+  speeds: number[];
+  max_wearers: number;
+  numbers: { id: string; min: number; max: number; start: number; label: string; unit: string }[];
+  switches: { id: string; label: string }[];
+  presets: { id: string; label: string; signals: Record<string, number | true>; ramp_s: number }[];
+  groups: { id: string; title: string }[];
+  scenarios: DemoScenario[];
+}
+export interface DemoWearer {
+  device_id: string; recording: string; label: string; device: 'band' | 'open'; dataset: string; speed: number; link: boolean;
+  signals: Record<string, number | true>; ramp_s: number;
+  state: { ml_health_state: HealthState | null; ml_risk_score: number | null; alert_level: AlertLevel };
+  values: Partial<Record<'bpm' | 'spo2' | 'skin_c' | 'eda_us' | 'acc_std_g', number | null>>;
+  buffered: number; dropped: number; sent: number; duplicates: number; sos_ref: string | null; sos_waiting: boolean; error: string | null;
+}
+export interface DemoRun { status: 'waiting' | 'running' | 'passed' | 'failed' | 'skipped'; seconds: number; lines: { text: string; ok: boolean | null; t: number }[] }
+/** GET /demo */
+export interface DemoStatus {
+  wearers: DemoWearer[];
+  log: { n: number; at: number; side: 'input' | 'platform'; who: string; text: string; level: AlertLevel }[];
+  has_data: boolean;
+  teams: { on_duty: number; total: number; taken_off: number };
+  runs: Record<string, DemoRun>;
+}

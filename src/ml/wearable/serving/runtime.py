@@ -15,6 +15,7 @@ hold logic, with ONNX run once per head per recording instead of once per frame.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence
 
@@ -119,15 +120,19 @@ def fusion_for(models: Dict[str, HeadModel]) -> FusionEngine:
     return FusionEngine(cfg, thresholds, versions)
 
 
+BODY_SIGNALS = ('imu_acc_std_g', 'ppg_bpm', 'ppg_spo2', 'temp_skin_c', 'eda_us')
+NO_SIGNAL_S = 30.0
+
+
 def _due(head: str, frames_seen: int, T: int) -> bool:
     i = frames_seen - 1                          # index of the frame just pushed
     return i >= T - 1 and (i - (T - 1)) % HEAD_STRIDE[head] == 0
 
 
-def _window_inputs(engine: FeatureEngine, m: HeadModel):
+def _window_inputs(engine: FeatureEngine, m: HeadModel, available=head_available):
     """(available, X row, sequence) for the head's current window."""
     block = np.stack(list(engine._values)[-m.T:])
-    if not head_available(m.head, block, list(engine._rr)[-m.T:]):
+    if not available(m.head, block, list(engine._rr)[-m.T:]):
         return False, None, None
     tab, seq = engine.features(m.feature_set)
     return True, np.array([tab[f] for f in m.entry['features']], dtype=np.float64), seq
@@ -136,11 +141,14 @@ def _window_inputs(engine: FeatureEngine, m: HeadModel):
 class DeviceRuntime:
     """Streaming, one frame at a time (the serving path)."""
 
+    available = staticmethod(head_available)
+
     def __init__(self, models: Dict[str, HeadModel]):
         self.models = models
         self.engine = FeatureEngine(sorted({m.feature_set for m in models.values()}))
         self.fusion = fusion_for(models)
         self.last: Dict[str, object] = {h: None for h in models}
+        self.last_signal_t: Optional[float] = None
 
     @classmethod
     def from_registry(cls, registry_path=REGISTRY_PATH) -> 'DeviceRuntime':
@@ -151,9 +159,16 @@ class DeviceRuntime:
         for h, m in self.models.items():
             if not _due(h, self.engine.frames_seen, m.T):
                 continue
-            ok, x, seq = _window_inputs(self.engine, m)
+            ok, x, seq = _window_inputs(self.engine, m, self.available)
             self.last[h] = m.output(m.predict(x[None], seq[None])[0]) if ok else None
-        return self.fusion.step(t, values, rr_ms, self.last)
+        out = self.fusion.step(t, values, rr_ms, self.last)
+        if any(math.isfinite(values.get(k, math.nan)) for k in BODY_SIGNALS) or self.last_signal_t is None:
+            self.last_signal_t = t
+        elif out['ml_health_state'] == 'STABLE' and t - self.last_signal_t >= NO_SIGNAL_S:
+            # a band whose sensors all died keeps sending frames: nothing is known, so do not say stable
+            out.update(ml_health_state='NOT_ASSESSED', ml_risk_score=0.0,
+                       evidence=[f'no body readings for {t - self.last_signal_t:.0f} s: this person is not being assessed'])
+        return out
 
 
 def head_outputs(frames: pd.DataFrame, models: Dict[str, HeadModel]) -> Dict[str, List[object]]:

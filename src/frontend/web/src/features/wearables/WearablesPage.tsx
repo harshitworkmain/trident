@@ -2,11 +2,16 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { reloadSnapshot, telemetry, useLive } from '../../api/live';
 import type { DeviceSummary } from '../../api/types';
-import { ago, num, pct } from '../../lib/format';
+import { ago, num, pct, titleCase } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
-import { levelTone, stateLabel } from '../../lib/states';
+import { stateLabel, stateTone } from '../../lib/states';
 import { Sparkline, token } from '../../ui/charts';
-import { Battery, Empty, ErrorState, Meter, Skeleton, StateChip } from '../../ui/primitives';
+import { Battery, Chip, Empty, ErrorState, Meter, Skeleton, StateChip } from '../../ui/primitives';
+
+/** Make and model as the device reports them. */
+export function sourceName(d: DeviceSummary): string {
+  return [d.source?.vendor, d.source?.model].filter(Boolean).join(' ') || 'Other wearable';
+}
 
 type Filter = 'all' | 'attention' | 'online' | 'offline';
 const RANK = { critical: 0, advisory: 1, none: 2 } as const;
@@ -15,7 +20,9 @@ const SPARK_N = 80; // ~2 min at 1.5 s
 function DeviceTile({ d, now, tick }: { d: DeviceSummary; now: number; tick: number }) {
   const buf = telemetry.get(d.device_id) ?? [];
   const tail = buf.slice(-SPARK_N);
-  const last = tail[tail.length - 1];
+  // An `open` device may report rarely: show its newest readings even before the next one arrives.
+  const v = d.kind === 'open' ? d.vitals : undefined;
+  const last = tail[tail.length - 1] ?? (v && { bpm: v.bpm, spo2: v.spo2, temp: v.temp_skin_c, eda: v.eda_us });
   const colors = useMemo(() => [token('--series-1'), token('--series-2'), token('--series-3'), token('--series-4')], []);
   void tick;
   const vit: [string, (number | null)[], number | null | undefined, string, number][] = [
@@ -24,7 +31,7 @@ function DeviceTile({ d, now, tick }: { d: DeviceSummary; now: number; tick: num
     ['Skin', tail.map((p) => p.temp), last?.temp, '°C', 1],
     ['EDA', tail.map((p) => p.eda), last?.eda, 'µS', 1],
   ];
-  const tone = levelTone(d.state.alert_level);
+  const tone = stateTone(d.state.ml_health_state, d.state.alert_level);
   return (
     <li className={`dev-tile dev-tile--${d.online ? tone : 'off'}`}>
       <Link to={`/wearables/${encodeURIComponent(d.device_id)}`} className="dev-link" aria-label={`${d.device_id}, ${d.label}, ${stateLabel(d.state.ml_health_state)}, ${d.online ? 'online' : 'offline'}`}>
@@ -35,9 +42,11 @@ function DeviceTile({ d, now, tick }: { d: DeviceSummary; now: number; tick: num
         </div>
         <div className="dev-state">
           <StateChip state={d.state.ml_health_state} level={d.state.alert_level} />
-          <span className="mono muted">risk {pct(d.state.risk)}</span>
+          {d.online && d.notices?.map((n) => <Chip key={n.code} tone="info" title={n.text}>{titleCase(n.code)}</Chip>)}
+          {d.state.risk !== null && <span className="mono muted">risk {pct(d.state.risk)}</span>}
         </div>
-        <Meter value={d.state.risk} tone={tone === 'ok' ? 'ok' : tone} label="Risk" />
+        {d.state.risk !== null ? <Meter value={d.state.risk} tone={tone} label="Risk" />
+          : <p className="dev-note muted">{d.checks?.length ? `Checked for: ${d.checks.map(stateLabel).join(', ').toLowerCase()}` : 'Shows readings only; no health check is possible.'}</p>}
         <div className="dev-vitals">
           {vit.map(([name, series, v, unit, dg], i) => (
             <div key={name} className="vital">
@@ -48,7 +57,8 @@ function DeviceTile({ d, now, tick }: { d: DeviceSummary; now: number; tick: num
           ))}
         </div>
         <div className="dev-foot">
-          <Battery volts={d.battery_v} />
+          <Battery volts={d.battery_v} percent={d.battery_pct} />
+          {d.kind === 'open' && <span className="muted">{sourceName(d)}</span>}
           <span className="mono muted" title={d.last_seen ?? ''}>{d.online ? `${ago(d.last_seen, now)} ago` : `offline ${ago(d.last_seen, now)}`}</span>
         </div>
       </Link>
@@ -83,7 +93,7 @@ export default function WearablesPage() {
       {load === 'loading' && !all.length ? <Skeleton rows={8} /> : load === 'error' && !all.length ? (
         <ErrorState error="The device list could not be loaded." onRetry={() => void reloadSnapshot('devices')} />
       ) : list.length === 0 ? (
-        <Empty title={all.length ? 'No devices match this filter' : 'No wearables registered'}>{all.length ? null : 'An admin can register bands on the Admin page.'}</Empty>
+        <Empty title={all.length ? 'No devices match this filter' : 'No wearables registered'}>{all.length ? null : 'An admin can register wearables on the Admin page.'}</Empty>
       ) : (
         <ul className="dev-grid" aria-label="Wearable devices">
           {list.map((d) => <DeviceTile key={d.device_id} d={d} now={now} tick={tick} />)}

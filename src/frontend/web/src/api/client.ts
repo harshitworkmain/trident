@@ -1,7 +1,7 @@
 import type {
   AuditEntry, RovKey,
-  Alert, Capacity, ApiErrorBody, Breakdown, Bucket, GeoReport, Metric, Mission, ModelsReport, Performance, RovCommand, RovTrackPoint, SensorsReport, DeviceAction, DeviceCommand, DeviceSummary, FlatFrame, Forecast, ModelCard,
-  Page, PublicSummary, ResponseTimes, Rov, VisionTicket, SosDetail, SosRecord, SosStatus, SmsTestRequest, SmsTestResponse, SosSubmit, SosSubmitResponse,
+  Alert, Capacity, ApiErrorBody, Breakdown, Bucket, GeoReport, Metric, Mission, ModelsReport, Performance, RovCommand, RovTrackPoint, SensorsReport, DeviceAction, DeviceCommand, DeviceSummary, FlatFrame, Forecast, GoogleHealth, ModelCard, OpenBatch, OpenDevice, OpenResponse,
+  DemoOptions, DemoStatus, DemoWearer, Page, PublicSummary, ReplayEvent, ReplayFrame, ResponseTimes, Rov, SosRoute, VisionTicket, SosDetail, SosRecord, SosStatus, SmsTestRequest, SmsTestResponse, SosSubmit, SosSubmitResponse, TeamTime,
   SosTrack, StateTransition, Summary, Team, TimeSeries, TokenResponse, User, WeatherCurrent,
 } from './types';
 
@@ -123,6 +123,8 @@ interface RequestOpts {
   signal?: AbortSignal;
   /** Abort after this many ms and fail as a network error (code `timeout`). */
   timeoutMs?: number;
+  /** No error toast: the caller shows the problem itself (background uploads). */
+  quiet?: boolean;
 }
 
 function buildUrl(path: string, query?: RequestOpts['query']) {
@@ -147,7 +149,7 @@ async function toError(res: Response): Promise<ApiError> {
 }
 
 export async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
-  const { method = 'GET', body, query, headers = {}, auth = true, timeoutMs } = opts;
+  const { method = 'GET', body, query, headers = {}, auth = true, timeoutMs, quiet = false } = opts;
   let signal = opts.signal;
   let timedOut = false;
   let timer: number | undefined;
@@ -158,7 +160,7 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
     signal = ctl.signal;
   }
   try {
-    return await requestOnce<T>(path, method, body, query, headers, auth, signal);
+    return await requestOnce<T>(path, method, body, query, headers, auth, quiet, signal);
   } catch (e) {
     if (timedOut) throw new ApiError(0, 'timeout', 'The server took too long to answer. Check your connection.', null);
     throw e;
@@ -168,7 +170,7 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
 }
 
 async function requestOnce<T>(
-  path: string, method: string, body: unknown, query: RequestOpts['query'], headers: Record<string, string>, auth: boolean, signal?: AbortSignal,
+  path: string, method: string, body: unknown, query: RequestOpts['query'], headers: Record<string, string>, auth: boolean, quiet: boolean, signal?: AbortSignal,
 ): Promise<T> {
   const send = () => {
     const h: Record<string, string> = { Accept: 'application/json', ...headers };
@@ -192,7 +194,7 @@ async function requestOnce<T>(
 
   if (!res.ok) {
     const err = await toError(res);
-    if (err.isServer) errorListeners.forEach((fn) => fn(err));
+    if (err.isServer && !quiet) errorListeners.forEach((fn) => fn(err));
     throw err;
   }
   if (res.status === 204) return undefined as T;
@@ -205,6 +207,8 @@ export function asItems<T>(v: T[] | Page<T> | { items: T[] } | null | undefined)
   if (!v) return [];
   return Array.isArray(v) ? v : v.items ?? [];
 }
+
+const withKey = (key: string) => ({ auth: false, quiet: true, headers: { 'X-Device-Key': key } });
 
 // ─── Endpoints ───────────────────────────────────────────────────────────────
 
@@ -233,6 +237,8 @@ export const api = {
   listSos: (q: { status?: string; priority_max?: number; type?: string; q?: string; since?: string; limit?: number } = {}) =>
     request<Page<SosRecord>>('/sos', { query: { limit: 200, ...q } }),
   getSos: (ref: string) => request<SosDetail>(`/sos/${encodeURIComponent(ref)}`),
+  teamTimes: (ref: string) => request<TeamTime[]>(`/sos/${encodeURIComponent(ref)}/team-times`),
+  sosRoute: (ref: string) => request<SosRoute>(`/sos/${encodeURIComponent(ref)}/route`),
   setSosStatus: (ref: string, status: SosStatus, version: number, note?: string) =>
     request<SosRecord>(`/sos/${encodeURIComponent(ref)}/status`, { method: 'PATCH', body: { status, version, note: note || undefined } }),
   assignSos: (ref: string, team_id: Team['id'], version: number) =>
@@ -254,8 +260,8 @@ export const api = {
 
   // devices
   devices: () => request<DeviceSummary[] | Page<DeviceSummary>>('/devices').then(asItems),
-  registerDevice: (device_id: string, label: string) =>
-    request<{ device_id: string; api_key: string }>('/devices', { method: 'POST', body: { device_id, label } }),
+  registerDevice: (device_id: string, label: string, kind: 'band' | 'open') =>
+    request<{ device_id: string; api_key: string }>('/devices', { method: 'POST', body: { device_id, label, kind } }),
   rotateKey: (id: string) => request<{ api_key: string }>(`/devices/${encodeURIComponent(id)}/rotate-key`, { method: 'POST' }),
   sendCommand: (id: string, action: DeviceAction, params: Record<string, unknown> = {}) =>
     request<DeviceCommand>(`/devices/${encodeURIComponent(id)}/commands`, { method: 'POST', body: { action, params } }),
@@ -263,6 +269,15 @@ export const api = {
     request<FlatFrame[] | Page<FlatFrame>>(`/devices/${encodeURIComponent(id)}/frames`, { query: { since, limit } }).then(asItems),
   states: (id: string, since?: string) =>
     request<StateTransition[] | Page<StateTransition>>(`/devices/${encodeURIComponent(id)}/states`, { query: { since } }).then(asItems),
+
+  // any other wearable: the wearer's page, signed with the device key instead of a staff login
+  openDevice: (key: string) => request<OpenDevice>('/telemetry/open/me', { ...withKey(key), timeoutMs: 10_000 }),
+  sendReadings: (key: string, body: OpenBatch) =>
+    request<OpenResponse>('/telemetry/open', { ...withKey(key), method: 'POST', body, timeoutMs: 10_000 }),
+  googleStart: (key: string) => request<{ url: string; state: string }>('/telemetry/open/google/start', { ...withKey(key), method: 'POST' }),
+  googleFinish: (key: string, code: string) =>
+    request<{ google_health: GoogleHealth }>('/telemetry/open/google/finish', { ...withKey(key), method: 'POST', body: { code } }),
+  googleUnlink: (key: string) => request<void>('/telemetry/open/google', { ...withKey(key), method: 'DELETE' }),
 
   // alerts
   alerts: (status?: string) => request<Alert[] | Page<Alert>>('/alerts', { query: { status, limit: 200 } }).then(asItems),
@@ -273,6 +288,23 @@ export const api = {
   weatherCurrent: () => request<WeatherCurrent>('/weather/current'),
   forecast: (hours = 48) => request<Forecast>('/weather/forecast', { query: { hours } }),
   modelCard: () => request<ModelCard>('/weather/model'),
+
+  // flood replay
+  replayEvents: () => request<ReplayEvent[]>('/replay/events', { timeoutMs: 60_000 }),
+  replayFrame: (id: string, at: string) => request<ReplayFrame>(`/replay/${encodeURIComponent(id)}`, { query: { at }, timeoutMs: 60_000 }),
+
+  // demo control (admin)
+  demo: () => request<DemoStatus>('/demo'),
+  demoOptions: () => request<DemoOptions>('/demo/options', { timeoutMs: 60_000 }),
+  demoAdd: (body: { recording: string; speed: number; with_request: boolean }) => request<DemoWearer>('/demo/wearers', { method: 'POST', body }),
+  demoChange: (id: string, body: { signals?: Record<string, number | true>; ramp_s?: number; link?: boolean; sos?: boolean }) =>
+    request<DemoWearer>(`/demo/wearers/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  demoRemove: (id: string) => request<void>(`/demo/wearers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  demoRequest: (body: Record<string, unknown>) => request<{ reference_id: string }>('/demo/requests', { method: 'POST', body }),
+  demoTeams: (on_duty: boolean) => request<DemoStatus['teams']>('/demo/teams', { method: 'POST', body: { on_duty } }),
+  demoRun: (ids: string[], speed: number) => request<unknown>('/demo/scenarios', { method: 'POST', body: { ids, speed } }),
+  demoStopRuns: () => request<unknown>('/demo/scenarios', { method: 'DELETE' }),
+  demoEnd: () => request<{ requests: number; devices: number }>('/demo/end', { method: 'POST', timeoutMs: 90_000 }),
 
   // analytics
   summary: () => request<Summary>('/analytics/summary'),

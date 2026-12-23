@@ -106,6 +106,10 @@ class FusionEngine:
     cfg: dict
     thresholds: Dict[str, float] = field(default_factory=dict)   # Tier-1 operating thresholds (registry)
     model_versions: Dict[str, str] = field(default_factory=dict)
+    # Set for devices other than the band (serving/open_runtime.py). They may not say whether they touch
+    # the skin and may lack the inputs of the heart-rate trust model, so rules never assume either.
+    open_source: bool = False
+    contact_reported: bool = False
 
     def __post_init__(self):
         self.timers = {s: _StateTimer(v['dwell_s'], v['exit_s']) for s, v in self.cfg['states'].items()}
@@ -122,6 +126,8 @@ class FusionEngine:
         self.acc_peak = _Series(IMPACT_WINDOW_S + 3)
         self.bpm_baseline: Optional[float] = None
         self._bpm_first: List[float] = []
+        self._beats: Deque[Tuple[Optional[bool], Optional[bool]]] = deque(maxlen=self.cfg['rhythm']['window_frames'])
+        self.irregular_since: Optional[float] = None
 
     @classmethod
     def from_config(cls, thresholds: Optional[Dict[str, float]] = None, model_versions=None) -> 'FusionEngine':
@@ -141,9 +147,9 @@ class FusionEngine:
             self.contact_since = t if self.contact_since is None else self.contact_since
         else:
             self.contact_since = None
-        if rr_ms:
-            self.last_beat_t = t
         bpm = v.get('ppg_bpm')
+        if rr_ms or (self.open_source and _finite(bpm)):      # many watches send a rate but no single beats
+            self.last_beat_t = t
         self.hr.add(t, bpm)
         if self.bpm_baseline is None and _finite(bpm):
             self._bpm_first.append(float(bpm))
@@ -171,6 +177,36 @@ class FusionEngine:
             elif p > self.last_impact[3]:
                 self.last_impact = self.last_impact[:3] + (p,)
 
+    def break_in_data(self) -> None:
+        """Nothing is known about a gap: time spent still, touching or without a beat starts again."""
+        self.immobile_since = self.contact_since = self.last_beat_t = self.irregular_since = None
+        self._beats.clear()
+
+    def _rhythm(self, t: float, v: Dict[str, float], heads: Dict[str, object]) -> Tuple[Optional[str], List[dict]]:
+        """What may be said about the rhythm: 'regular', 'irregular', 'unclear' (the beats were not measured well
+        enough to say) or None (not assessed); and a notice once it has been clearly irregular for a while."""
+        k, trust, std = self.cfg['rhythm'], heads.get('hr_trust'), v.get('imu_acc_std_g')
+        self._beats.append((trust >= self.thresholds.get('hr_trust', 0.5) if _finite(trust) else None,
+                            std > self.cfg['signals']['moving_acc_std_g'] if _finite(std) else None))
+        p = heads.get('rhythm')
+        if not _finite(p):
+            self.irregular_since = None
+            return None, []
+        trusted = [a for a, _ in self._beats if a is not None]
+        moving = [b for _, b in self._beats if b is not None]
+        if (trusted and sum(trusted) < k['trusted_share'] * len(trusted)) or \
+                (moving and sum(moving) > k['moving_share'] * len(moving)):
+            self.irregular_since = None
+            return 'unclear', []
+        if p < self.cfg['cardiac']['rhythm_p']:
+            self.irregular_since = None
+            return 'regular' if p < 0.5 else 'unclear', []
+        self.irregular_since = t if self.irregular_since is None else self.irregular_since
+        if t - self.irregular_since < k['notice_s']:       # a few seconds may be a measuring error: say nothing yet
+            return 'unclear', []
+        return 'irregular', [{'code': 'IRREGULAR_RHYTHM', 'text': 'Heartbeat looks irregular. Not an emergency alarm: '
+                              'ask how they feel and tell the medical team.'}]
+
     def _immobile_s(self, t):
         return t - self.immobile_since if self.immobile_since is not None else 0.0
 
@@ -192,9 +228,11 @@ class FusionEngine:
         moving = _finite(v.get('imu_acc_std_g')) and v['imu_acc_std_g'] > sig['moving_acc_std_g']
         contact = self.contact_since is not None
         batt_low = _finite(v.get('power_batt_v')) and v['power_batt_v'] < sig['battery_low_v']
-        sensor_fault = (not contact and moving) or batt_low
+        contact_known = not self.open_source or self.contact_reported
+        sensor_fault = (not contact and moving and contact_known) or batt_low
         p_trust = heads.get('hr_trust')
-        hr_trusted = contact and (not _finite(p_trust) or p_trust >= self.thresholds.get('hr_trust', 0.5))
+        hr_trusted = contact and (p_trust >= self.thresholds.get('hr_trust', 0.5) if _finite(p_trust)
+                                  else not self.open_source)
         bpm = v.get('ppg_bpm') if _finite(v.get('ppg_bpm')) else None
         act = heads.get('activity')
         activity = ACTIVITY_CLASSES[max(range(3), key=lambda i: act[i])] if act is not None else None
@@ -202,7 +240,7 @@ class FusionEngine:
 
         # CARDIAC_ARREST
         k = self.cfg['cardiac']
-        no_beat = (contact and t - self.contact_since >= k['no_beat_s'] and
+        no_beat = (contact and contact_known and t - self.contact_since >= k['no_beat_s'] and
                    (self.last_beat_t is None or t - self.last_beat_t >= k['no_beat_s']))
         a = no_beat and immobile >= k['no_beat_s'] and not sensor_fault
         if a:
@@ -296,6 +334,7 @@ class FusionEngine:
         heads = heads or {}
         self._update_signals(t, values, rr_ms, heads)
         cond, ev, info = self._conditions(t, values, heads)
+        rhythm, notices = self._rhythm(t, values, heads)
         active = [s for s in self.cfg['severity'] if self.timers[s].update(t, cond[s])]
         state = active[0] if active else 'STABLE'
         risk = self.cfg['base_risk'][state]
@@ -309,12 +348,14 @@ class FusionEngine:
         if info['sensor_fault']:
             evidence.append('SENSOR_FAULT: contact lost while moving or battery low - cardiac rules suppressed')
         if values.get('ppg_bpm') is not None and _finite(values.get('ppg_bpm')):
-            evidence.append(f"HR {values['ppg_bpm']:.0f} {'trusted' if info['hr_trusted'] else 'untrusted'}")
+            word = ('trusted' if info['hr_trusted'] else
+                    'not verified' if self.open_source and not _finite(heads.get('hr_trust')) else 'untrusted')
+            evidence.append(f"HR {values['ppg_bpm']:.0f} {word}")
         return {
             'ml_health_state': state, 'ml_state_id': self.cfg['state_ids'][state], 'ml_risk_score': round(risk, 3),
             'alert_level': self.cfg.get('alert_level', {}).get(state, 'critical' if state != 'STABLE' else 'none'),
             'basis': self.cfg['basis'][state], 'evidence': evidence, 'active_states': active,
-            'sensor_fault': info['sensor_fault'],
+            'sensor_fault': info['sensor_fault'], 'rhythm': rhythm, 'notices': notices,
             'heads': {k: (ACTIVITY_CLASSES[max(range(3), key=lambda i: v[i])] if k == 'activity' and v is not None
                           else (round(float(v), 3) if _finite(v) else None)) for k, v in heads.items()},
             'unavailable_inputs': sorted(h for h in ('stress', 'fall', 'activity', 'hr_trust', 'rhythm') if heads.get(h) is None),

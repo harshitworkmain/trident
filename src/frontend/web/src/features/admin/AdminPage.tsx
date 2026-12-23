@@ -13,6 +13,7 @@ import { Button, Chip, Empty, Panel, Priority } from '../../ui/primitives';
 import { useErrorToast, useToast } from '../../ui/Toast';
 import { TeamsPanel } from '../ops/TeamsPanel';
 import { LinkChip } from '../rov/rovUi';
+import { sourceName } from '../wearables/WearablesPage';
 
 const ROLES: Role[] = ['admin', 'dispatcher', 'responder', 'viewer'];
 
@@ -120,10 +121,10 @@ function Devices() {
   const now = useNow(5000);
   const fail = useErrorToast();
   const [reg, setReg] = useState(false);
-  const [form, setForm] = useState({ device_id: '', label: '' });
+  const [form, setForm] = useState({ device_id: '', label: '', kind: 'open' as 'band' | 'open' });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [reveal, setReveal] = useState<{ id: string; key: string } | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; key: string; open: boolean } | null>(null);
   const [rotate, setRotate] = useState<DeviceSummary | null>(null);
   const rows = useMemo(() => Object.values(devices).sort((a, b) => a.device_id.localeCompare(b.device_id)), [devices]);
 
@@ -131,10 +132,10 @@ function Devices() {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api.registerDevice(form.device_id.trim(), form.label.trim());
+      const r = await api.registerDevice(form.device_id.trim(), form.label.trim(), form.kind);
       setReg(false);
-      setForm({ device_id: '', label: '' });
-      setReveal({ id: r.device_id, key: r.api_key });
+      setForm({ device_id: '', label: '', kind: form.kind });
+      setReveal({ id: r.device_id, key: r.api_key, open: form.kind === 'open' });
       void reloadSnapshot('devices');
     } catch (e) { setErr(e instanceof ApiError ? errorText(e) : 'Could not register'); } finally { setBusy(false); }
   };
@@ -143,7 +144,7 @@ function Devices() {
     setBusy(true);
     try {
       const r = await api.rotateKey(rotate.device_id);
-      setReveal({ id: rotate.device_id, key: r.api_key });
+      setReveal({ id: rotate.device_id, key: r.api_key, open: rotate.kind === 'open' });
       setRotate(null);
     } catch (e) { fail(e, 'Could not rotate key'); } finally { setBusy(false); }
   };
@@ -152,7 +153,8 @@ function Devices() {
     { key: 'id', header: 'Device', render: (d) => <><span className="mono">{d.device_id}</span><span className="cell-sub">{d.label}</span></> },
     { key: 'on', header: 'Status', render: (d) => <><span className={`dot ${d.online ? 'dot--ok' : 'dot--off'}`} /> {d.online ? 'online' : 'offline'}</> },
     { key: 'seen', header: 'Last seen', render: (d) => <span className="mono muted">{d.last_seen ? `${ago(d.last_seen, now)} ago` : 'never'}</span> },
-    { key: 'boot', header: 'Boot', render: (d) => <span className="mono muted">{d.boot_id ?? '—'}</span> },
+    { key: 'type', header: 'Type', render: (d) => (d.kind === 'open' ? sourceName(d) : 'TRIDENT band') },
+    { key: 'boot', header: 'Boot', render: (d) => <span className="mono muted">{d.kind === 'open' ? '—' : d.boot_id ?? '—'}</span> },
     { key: 'k', header: <span className="sr-only">Actions</span>, className: 'r', render: (d) => <Button size="sm" icon={<KeyRound />} onClick={() => setRotate(d)}>Rotate key</Button> },
   ];
 
@@ -161,15 +163,26 @@ function Devices() {
       <DataTable rows={rows} columns={cols} rowKey={(d) => d.device_id} loading={load === 'loading'} caption="Registered wearables" />
       <Dialog open={reg} onClose={() => setReg(false)} title="Register a wearable" labelledBy="reg-title"
         footer={<><Button onClick={() => setReg(false)}>Back</Button><Button variant="primary" busy={busy} disabled={!/^[A-Za-z0-9_-]{3,32}$/.test(form.device_id)} onClick={() => void register()}>Register</Button></>}>
-        <label className="field"><span className="field-label">Device ID</span><input className="input mono" value={form.device_id} placeholder="TRD-W09" onChange={(e) => setForm({ ...form, device_id: e.target.value.toUpperCase() })} /><span className="field-hint">Must match DEVICE_ID in the firmware. 3–32 letters, digits, - or _.</span></label>
+        <label className="field"><span className="field-label">Type</span>
+          <select className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'band' | 'open' })}>
+            <option value="open">Any other wearable (Fitbit, Galaxy Watch, WHOOP, chest strap…)</option>
+            <option value="band">TRIDENT band</option>
+          </select>
+        </label>
+        <label className="field"><span className="field-label">Device ID</span><input className="input mono" value={form.device_id} placeholder="TRD-W09" onChange={(e) => setForm({ ...form, device_id: e.target.value.toUpperCase() })} /><span className="field-hint">{form.kind === 'band' ? 'Must match DEVICE_ID in the firmware. ' : 'A name you choose for this person’s device. '}3–32 letters, digits, - or _.</span></label>
         <label className="field"><span className="field-label">Label</span><input className="input" value={form.label} placeholder="Rescuer · name, or Evacuee · camp #" onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
         {err && <p className="field-error" role="alert">{err}</p>}
       </Dialog>
       <ConfirmDialog open={!!rotate} title={`Rotate key for ${rotate?.device_id ?? ''}?`} confirmLabel="Rotate key" danger busy={busy}
-        body={<p>The current key stops working immediately. The band will be rejected until its firmware has the new key.</p>}
+        body={<p>The current key stops working immediately. {rotate?.kind === 'open' ? 'The wearer must open the new link you give them.' : 'The band will be rejected until its firmware has the new key.'}</p>}
         onClose={() => setRotate(null)} onConfirm={() => void doRotate()} />
       {reveal && <KeyReveal title={`API key for ${reveal.id}`} apiKey={reveal.key} onClose={() => setReveal(null)}
-        hint={<>Put it in the band firmware as the <code className="mono">X-Device-Key</code> value (secrets.h, never in git).</>} />}
+        hint={reveal.open ? (
+          <>
+            Send this private link to the wearer. Opening it on their phone or computer connects their wearable:
+            <CommandLine cmd={`${window.location.origin}/connect#key=${reveal.key}`} label="Connect link" />
+          </>
+        ) : <>Put it in the band firmware as the <code className="mono">X-Device-Key</code> value (secrets.h, never in git).</>} />}
     </Panel>
   );
 }

@@ -6,6 +6,10 @@ Availability first: devices buffer frames offline and resend them; the unique ke
 a reboot starts a fresh calibration exactly like a new session. Frames for one device are
 processed under a per-device lock, in `seq` order; a frame older than the last processed one is
 stored but not fed to fusion (its state would be out of order).
+
+Two kinds of device share this path. The TRIDENT band sends finished frames (`ingest`). Any other
+wearable sends open-format samples (`ingest_open`), which become the same frames but run through
+`OpenRuntime`, so a check is only made on signals the device really sends (docs/ANY_WEARABLE.md).
 """
 
 from __future__ import annotations
@@ -14,7 +18,7 @@ import logging
 import math
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import select, update
@@ -22,7 +26,7 @@ from sqlalchemy import select, update
 from ..audit import audit
 from ..config import get_settings
 from ..db import iso, read_session, utcnow, write_tx
-from ..errors import AppError, Conflict, NotFound
+from ..errors import AppError, Conflict, Forbidden, NotFound
 from ..models import Alert, Device, DeviceCommand, DeviceState, SOSRequest, TelemetryFrame
 from ..observability import METRICS
 from ..realtime import HUB
@@ -33,6 +37,8 @@ logger = logging.getLogger('trident.telemetry')
 MAX_BATCH = 200
 REDELIVER_AFTER = timedelta(seconds=30)
 SUMMARY_EVERY_S = 1.5
+FUSE_MAX_AGE_S = 600           # open format: older readings are history, not the wearer's present state
+NOT_ALARMING = ('STABLE', 'UNKNOWN', 'NOT_ASSESSED', 'LIMITED')
 
 
 class _Runtimes:
@@ -68,14 +74,15 @@ class _Runtimes:
         with self.guard:
             return self.locks.setdefault(device_id, threading.Lock())
 
-    def runtime(self, device_id: str, boot_id: str):
+    def runtime(self, device_id: str, boot_id: str, open_source: bool = False):
         self.load()
         if self.models is None:
             return None, None
         cur = self.devices.get(device_id)
         if cur is None or cur[0] != boot_id:
+            from src.ml.wearable.serving.open_runtime import OpenRuntime
             from src.ml.wearable.serving.runtime import DeviceRuntime
-            cur = (boot_id, DeviceRuntime(self.models), None)
+            cur = (boot_id, (OpenRuntime if open_source else DeviceRuntime)(self.models), None)
             self.devices[device_id] = cur
         return cur[1], cur[2]
 
@@ -91,6 +98,10 @@ RUNTIMES = _Runtimes()
 _last_summary_pub: Dict[str, float] = {}
 
 
+def _utc(epoch_s: float) -> datetime:
+    return datetime(1970, 1, 1) + timedelta(seconds=epoch_s)
+
+
 def _clean(x):
     return None if isinstance(x, float) and math.isnan(x) else x
 
@@ -103,10 +114,60 @@ def _summary(values: dict, out: Optional[dict]) -> dict:
          'lat': v.get('gps_lat'), 'lng': v.get('gps_lng'), 'water_wet': v.get('water_wet')}
     s = {k: _clean(x) for k, x in s.items()}
     if out:
-        s.update({'state': out['ml_health_state'], 'alert_level': out['alert_level'], 'risk': out['ml_risk_score'],
-                  'evidence': out['evidence'], 'heads': out['heads'], 'sensor_fault': out['sensor_fault'],
-                  'unavailable_inputs': out['unavailable_inputs']})
+        s.update(_verdict(out))
     return s
+
+
+def _verdict(out: dict) -> dict:
+    return {'state': out['ml_health_state'], 'alert_level': out['alert_level'], 'risk': out['ml_risk_score'],
+            'evidence': out['evidence'], 'heads': out['heads'], 'sensor_fault': out['sensor_fault'],
+            'rhythm': out['rhythm'], 'notices': out['notices'],
+            'unavailable_inputs': out['unavailable_inputs'], 'checks': out.get('checks', [])}
+
+
+_KEEP = ('lat', 'lng', 'accuracy_m', 'battery_pct')       # the last known value stays useful, with its time
+
+
+def _open_summary(prev: dict, fresh, out: Optional[dict], window_s: float) -> dict:
+    """Latest reading per signal. Signals arrive at different rates, so one frame rarely holds them all;
+    `seen` records when each was measured, and a vital older than the device's window is dropped."""
+    s = dict(prev or {})
+    seen = dict(s.get('seen') or {})
+    for seq, _, f, values, _ in fresh:
+        t = seq * 1.5
+        row = {**_summary(values, None), **{k: f.meta.get(k) for k in ('accuracy_m', 'battery_pct')}}
+        if row.get('lat') is not None:
+            seen.pop('accuracy_m', None)                  # the accuracy belongs to the previous position
+            s.pop('accuracy_m', None)
+        for k, v in row.items():
+            if v is not None and t >= seen.get(k, 0):
+                s[k], seen[k] = v, t
+    newest = max(seen.values(), default=0)
+    for k in [k for k, t in seen.items() if k not in _KEEP and newest - t > window_s]:
+        s[k] = None
+        del seen[k]
+    s['seen'] = seen
+    if out:
+        s.update(_verdict(out))
+    return s
+
+
+def offline_after(kind: str, profile: Optional[dict]) -> float:
+    """Seconds of silence before a device counts as offline: longer for one that reports rarely."""
+    base = get_settings().device_offline_s
+    return max(base, 3 * float((profile or {}).get('interval_s') or 0)) if kind == 'open' else base
+
+
+def _profile(raw: Any, prev: Optional[dict]) -> dict:
+    out = dict(prev or {})
+    if isinstance(raw, dict):
+        for k in ('vendor', 'model', 'os', 'app'):
+            if isinstance(raw.get(k), str) and raw[k].strip():
+                out[k] = raw[k].strip()[:64]
+        iv = raw.get('interval_s')
+        if isinstance(iv, (int, float)) and not isinstance(iv, bool) and 0 < iv <= 3600:
+            out['interval_s'] = iv
+    return out
 
 
 def _frames_from(body: dict) -> Tuple[List[dict], List[int]]:
@@ -123,6 +184,8 @@ def _frames_from(body: dict) -> Tuple[List[dict], List[int]]:
 def ingest(device: Device, body: dict) -> dict:
     """Store, de-duplicate, run fusion, open alerts, deliver commands. Returns the device response."""
     from src.ml.wearable.schema import parse_payload
+    if device.kind != 'band':
+        raise Forbidden('This key belongs to an open-format device; post to /api/v1/telemetry/open')
     raw_frames, acks = _frames_from(body)
     parsed, sos_groups = [], []
     rejected = 0
@@ -146,6 +209,34 @@ def ingest(device: Device, body: dict) -> dict:
         if isinstance(raw.get('sos'), dict):
             sos_groups.append((str(raw.get('boot_id') or '')[:32], raw['sos'], f.values))
     parsed.sort(key=lambda x: (x[1], x[0]))
+    return _process(device, parsed, sos_groups, acks, rejected)
+
+
+def ingest_open(device: Device, body: dict, fuse: bool = True) -> dict:
+    """Any wearable: timestamped samples in the open format (src/ml/wearable/open_format.py).
+    `fuse=False` stores readings without assessing them (cloud history is not the present)."""
+    from src.ml.wearable.open_format import FormatError, to_frames
+    if device.kind != 'open':
+        raise Forbidden('This key belongs to a TRIDENT band; post its frames to /api/v1/telemetry')
+    try:
+        parsed_frames, report = to_frames(body, time.time() * 1000)
+    except FormatError as e:
+        raise AppError(str(e), status=422, code='validation_error')
+    session = body.get('session_id')
+    session = session.strip()[:32] if isinstance(session, str) and session.strip() else 'open'
+    parsed = [(f.seq, session, f) for f in parsed_frames]
+    sos = body.get('sos')
+    # an SOS outlives a page reload, so it is keyed by its own press id and not by the session
+    groups = [('open', sos, {})] if isinstance(sos, dict) else []
+    out = _process(device, parsed, groups, [], 0, _profile(body.get('device'), device.profile), fuse)
+    return {**out, 'samples': report, 'server_time_ms': int(time.time() * 1000)}
+
+
+def _process(device: Device, parsed, sos_groups, acks: List[int], rejected: int,
+             profile: Optional[dict] = None, fuse: bool = True) -> dict:
+    """De-duplicate, assess, store and publish frames of one device (sorted by session and seq)."""
+    is_open = device.kind == 'open'
+    window_s = offline_after(device.kind, profile)
     dev_id = device.device_id
     events: List[Tuple[str, dict]] = []
     with RUNTIMES.lock(dev_id):
@@ -163,11 +254,15 @@ def ingest(device: Device, body: dict) -> dict:
                 duplicates += 1
                 continue
             existing.add((boot, seq))
-            rt, last_seq = RUNTIMES.runtime(dev_id, boot)
+            rt, last_seq = RUNTIMES.runtime(dev_id, boot, is_open) if fuse else (None, None)
             out = None
-            if rt is not None and (last_seq is None or seq > last_seq):
-                t = (f.uptime_ms / 1000.0) if isinstance(f.uptime_ms, (int, float)) else seq * 1.5
-                out = rt.step(t, f.values, f.rr_ms)
+            recent = not is_open or time.time() - seq * 1.5 <= FUSE_MAX_AGE_S
+            if rt is not None and recent and (last_seq is None or seq > last_seq):
+                if is_open:
+                    out = rt.step_frame(seq, f.values, f.rr_ms, f.meta)
+                else:
+                    t = (f.uptime_ms / 1000.0) if isinstance(f.uptime_ms, (int, float)) else seq * 1.5
+                    out = rt.step(t, f.values, f.rr_ms)
                 RUNTIMES.set_last_seq(dev_id, seq)
             fresh.append((seq, boot, f, {k: _clean(v) for k, v in f.values.items()}, out))
         # 3. one short write transaction
@@ -180,7 +275,9 @@ def ingest(device: Device, body: dict) -> dict:
                                      rr_ms=f.rr_ms, state=out['ml_health_state'] if out else dev.state,
                                      risk=out['ml_risk_score'] if out else 0.0,
                                      alert_level=out['alert_level'] if out else dev.alert_level,
-                                     heads=out['heads'] if out else {}))
+                                     heads=out['heads'] if out else {},
+                                     # open samples can arrive late: keep the time they were measured
+                                     received_at=_utc((seq + 1) * 1.5) if is_open else utcnow()))
                 last_values = values
                 if out is None:
                     continue
@@ -198,19 +295,30 @@ def ingest(device: Device, body: dict) -> dict:
                             events.append(('alert', a))
             accepted = len(fresh)
             now = utcnow()
-            dev.last_seen, dev.online = now, True
+            went_online = not dev.online
+            if is_open:
+                newest = max((_utc((q + 1) * 1.5) for q, _, _ in parsed), default=None)
+                times = [t for t in (dev.last_seen, newest, now if sos_groups else None) if t is not None]
+                if times:
+                    dev.last_seen = min(now, max(times))
+                    dev.online = (now - dev.last_seen).total_seconds() <= window_s
+                went_online = went_online and dev.online
+                dev.profile = profile
+            else:
+                dev.last_seen, dev.online = now, True
             if parsed:
                 dev.boot_id = parsed[-1][1] or dev.boot_id
                 fw = parsed[-1][2].fw
                 dev.fw = str(fw)[:32] if fw else dev.fw
-            if last_values is not None:
+            if is_open:
+                dev.last_summary = _open_summary(dev.last_summary, fresh, last_out, window_s)
+            elif last_values is not None:
                 dev.last_summary = (_summary(last_values, last_out) if last_out
                                     else {**(dev.last_summary or {}), **_summary(last_values, None)})
             if RUNTIMES.models is None and RUNTIMES.loaded:
                 dev.state, dev.alert_level = 'UNKNOWN', 'none'      # ML unavailable: do not show "STABLE"
             commands = _commands(s, dev_id, acks, now)
             device_view = device_out(dev)
-            went_online = not device.online
     METRICS.inc('telemetry_frames_total', accepted, result='accepted')
     METRICS.inc('telemetry_frames_total', duplicates, result='duplicate')
     _publish(dev_id, device_view, events, went_online, prev_state != device_view['state']['ml_health_state'])
@@ -219,14 +327,16 @@ def ingest(device: Device, body: dict) -> dict:
     out = {'accepted': accepted, 'duplicates': duplicates, 'rejected': rejected, 'commands': commands,
            'state': {'ml_health_state': state['ml_health_state'], 'ml_risk_score': state['risk'],
                      'alert_level': state['alert_level']}}
+    if is_open:
+        out['checks'] = device_view['checks']
     if sos_groups:
-        ack = sos_button(dev_id, device.label, sos_groups, device_view)
+        ack = sos_button(dev_id, device.label, sos_groups, device_view, is_open)
         if ack:
             out['sos'] = ack
     return out
 
 
-def sos_button(dev_id: str, label: str, groups, view: dict) -> Optional[dict]:
+def sos_button(dev_id: str, label: str, groups, view: dict, is_open: bool = False) -> Optional[dict]:
     """The band's SOS button: a deliberate cry for help from someone who may have no phone.
 
     Each press (boot, press_id) becomes one SOS request (idempotent: the band repeats the group in
@@ -253,6 +363,8 @@ def sos_button(dev_id: str, label: str, groups, view: dict) -> Optional[dict]:
         loc = view.get('location') or {}
         lat, lng = lat if lat is not None else loc.get('lat'), lng if lng is not None else loc.get('lng')
         wet = values.get('water_wet') == 1.0
+        fix_t = (view.get('seen') or {}).get('lat')
+        fix_age = f'; position is {int((time.time() - fix_t) / 60)} min old' if fix_t and time.time() - fix_t > 120 else ''
         body = SOSIn.model_construct(
             name=label or dev_id, age=None, phone='-', email=None,
             address=(f'Wearable {dev_id} GPS position' if lat is not None else f'Wearable {dev_id}: no GPS fix yet'),
@@ -260,15 +372,15 @@ def sos_button(dev_id: str, label: str, groups, view: dict) -> Optional[dict]:
             food_availability='adequate', water_availability='adequate', vulnerabilities=Vulnerabilities(),
             emergency_type='flood' if wet else 'other',
             additional_info=f'SOS button pressed on wearable {dev_id} (press {press}); device state '
-                            f"{view['state']['ml_health_state']}", latitude=lat, longitude=lng, device_id=dev_id)
+                            f"{view['state']['ml_health_state']}{fix_age}", latitude=lat, longitude=lng, device_id=dev_id)
         res = sos_service.create(body, key, None, source='wearable', actor=f'device:{dev_id}', device_verified=True)
         ref = res['reference_id']
         if not known:
             with write_tx() as s:
                 sid = s.scalar(select(SOSRequest.id).where(SOSRequest.reference_id == ref))
                 a = Alert(device_id=dev_id, state='SOS_BUTTON', risk=1.0, sos_id=sid,
-                          evidence=['SOS button pressed on the band',
-                                    f'position {lat:.5f}, {lng:.5f}' if lat is not None else 'no GPS fix',
+                          evidence=['SOS sent by the wearer' if is_open else 'SOS button pressed on the band',
+                                    f'position {lat:.5f}, {lng:.5f}{fix_age}' if lat is not None else 'no GPS fix',
                                     f"device state {view['state']['ml_health_state']}"])
                 s.add(a)
                 s.flush()
@@ -276,12 +388,12 @@ def sos_button(dev_id: str, label: str, groups, view: dict) -> Optional[dict]:
             HUB.publish('alerts', {'event': 'opened', 'alert': opened})
         cancelled = g.get('cancelled') is True and g.get('active') is not True
         if cancelled:
-            _sos_cancelled(dev_id, ref, f'wsos-cancel:{dev_id}:{boot}:{press}')
+            _sos_cancelled(dev_id, ref, f'wsos-cancel:{dev_id}:{boot}:{press}', is_open)
         ack = {'received': True, 'reference_id': ref, 'press_id': press, 'cancelled': cancelled}
     return ack
 
 
-def _sos_cancelled(dev_id: str, ref: str, key: str) -> None:
+def _sos_cancelled(dev_id: str, ref: str, key: str, is_open: bool = False) -> None:
     from ..models import IdempotencyKey, SOSEvent
     with write_tx() as s:
         if s.get(IdempotencyKey, key) is not None:
@@ -289,11 +401,13 @@ def _sos_cancelled(dev_id: str, ref: str, key: str) -> None:
         s.add(IdempotencyKey(key=key, scope='wsos', response={'reference_id': ref}))
         sid = s.scalar(select(SOSRequest.id).where(SOSRequest.reference_id == ref))
         s.add(SOSEvent(sos_id=sid, kind='note', actor=f'device:{dev_id}',
-                       text='Wearer cancelled the SOS on the band (held 5 s). Check before standing down.'))
+                       text=('Wearer cancelled the SOS.' if is_open else 'Wearer cancelled the SOS on the band (held 5 s).')
+                       + ' Check before standing down.'))
         a = s.scalar(select(Alert).where(Alert.sos_id == sid, Alert.state == 'SOS_BUTTON', Alert.status != 'resolved'))
         out = None
         if a is not None:
-            a.status, a.resolved_at, a.resolution_note = 'resolved', utcnow(), 'cancelled by the wearer on the band'
+            a.status, a.resolved_at, a.resolution_note = 'resolved', utcnow(), (
+                'cancelled by the wearer' if is_open else 'cancelled by the wearer on the band')
             out = alert_out(a, ref)
     if out:
         HUB.publish('alerts', {'event': 'resolved', 'alert': out})
@@ -349,14 +463,15 @@ def _publish(dev_id: str, view: dict, events, went_online: bool, state_changed: 
 
 # ─── staff-side device management ──────────────────────────────────────────
 
-def register(device_id: str, label: str, actor: str, request_id: Optional[str]) -> dict:
+def register(device_id: str, label: str, actor: str, request_id: Optional[str], kind: str = 'band') -> dict:
     key, key_hash = new_device_key()
     with write_tx() as s:
         if s.scalar(select(Device.id).where(Device.device_id == device_id)) is not None:
             raise Conflict(f'Device {device_id} already exists')
-        s.add(Device(device_id=device_id, label=label, key_hash=key_hash))
-        audit(s, actor, 'device.register', device_id, {'label': label}, request_id)
-    return {'device_id': device_id, 'api_key': key}
+        s.add(Device(device_id=device_id, label=label, key_hash=key_hash, kind=kind,
+                     state='STABLE' if kind == 'band' else 'NOT_ASSESSED'))
+        audit(s, actor, 'device.register', device_id, {'label': label, 'kind': kind}, request_id)
+    return {'device_id': device_id, 'api_key': key, 'kind': kind}
 
 
 def rotate_key(device_id: str, actor: str, request_id: Optional[str]) -> dict:
@@ -372,8 +487,11 @@ def rotate_key(device_id: str, actor: str, request_id: Optional[str]) -> dict:
 
 def queue_command(device_id: str, action: str, params: dict, actor: str, request_id: Optional[str]) -> dict:
     with write_tx() as s:
-        if s.scalar(select(Device.id).where(Device.device_id == device_id)) is None:
+        d = s.scalar(select(Device).where(Device.device_id == device_id))
+        if d is None:
             raise NotFound(f'Device {device_id} not found')
+        if d.kind != 'band':
+            raise Conflict(f'{device_id} is not a TRIDENT band and cannot receive commands')
         c = DeviceCommand(device_id=device_id, action=action, params=params, created_by=actor)
         s.add(c)
         audit(s, actor, 'device.command', device_id, {'action': action, 'params': params}, request_id)
@@ -420,13 +538,16 @@ def commands_for(device_id: str, limit: int = 50) -> List[dict]:
 # ─── scheduled ─────────────────────────────────────────────────────────────
 
 def mark_offline(offline_after_s: int) -> int:
-    cutoff = utcnow() - timedelta(seconds=offline_after_s)
+    now = utcnow()
+    cutoff = now - timedelta(seconds=offline_after_s)
     opened = []
     with write_tx() as s:
-        stale = s.scalars(select(Device).where(Device.online.is_(True), Device.last_seen < cutoff)).all()
+        stale = [d for d in s.scalars(select(Device).where(Device.online.is_(True), Device.last_seen < cutoff)).all()
+                 if (now - d.last_seen).total_seconds() > (offline_after_s if d.kind == 'band'
+                                                           else offline_after(d.kind, d.profile))]
         for d in stale:
             d.online = False
-            if d.state not in ('STABLE', 'UNKNOWN'):   # UNKNOWN: ML off, nothing known to escalate
+            if d.state not in NOT_ALARMING:        # UNKNOWN: ML off, nothing known to escalate
                 # silence from someone in a non-stable state is itself an emergency (dead battery, crushed
                 # or submerged device, out of range) - nobody should have to notice a grey dot
                 secs = int((utcnow() - d.last_seen).total_seconds())

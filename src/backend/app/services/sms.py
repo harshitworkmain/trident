@@ -23,7 +23,11 @@ from . import sos
 
 TYPES = ('flood', 'tsunami', 'dam-breach', 'storm', 'water-level-rising', 'coastal-erosion', 'medical', 'other')
 COORDS = re.compile(r'(-?\d{1,2}\.\d{2,})\s*[, ]\s*(-?\d{1,3}\.\d{2,})')
-FIELD = re.compile(r'\b([pit])\s*[:=]?\s*([a-z0-9-]+)', re.I)
+# Only a real field is taken out of the text: "P3", "i: 0", "Tflood". Any other word that starts with p, i or t
+# ("pregnant", "T Nagar", "Teynampet") belongs to the address or the note.
+FIELDS = {'people': re.compile(r'\bp\s*[:=]?\s*(\d{1,4})\b', re.I),
+          'injured': re.compile(r'\bi\s*[:=]?\s*(\d{1,4})\b', re.I),
+          'type': re.compile(rf"\bt\s*[:=]?\s*({'|'.join(TYPES)})\b", re.I)}
 VULNERABLE = {'elderly': 'elderly', 'old': 'elderly', 'child': 'children', 'children': 'children', 'baby': 'children',
               'pregnant': 'pregnant', 'disabled': 'disabled', 'wheelchair': 'disabled', 'medical': 'medical',
               'injured': 'medical', 'bleeding': 'medical', 'diabetic': 'medical'}
@@ -39,16 +43,13 @@ def parse(text: str) -> dict:
         if -90 <= lat <= 90 and -180 <= lng <= 180:
             out['lat'], out['lng'] = lat, lng
         t = t[:m.start()] + t[m.end():]
-    for key, val in FIELD.findall(t):
-        k = key.lower()
-        if k == 'p' and val.isdigit():
-            out['people'] = max(1, min(500, int(val)))
-        elif k == 'i' and val.isdigit():
-            out['injured'] = min(500, int(val))
-        elif k == 't' and val.lower() in TYPES:
-            out['type'] = val.lower()
-    note = FIELD.sub(' ', t)
-    note = re.sub(r'\s+', ' ', note).strip(' ,;')
+    for key, pattern in FIELDS.items():
+        m = pattern.search(t)
+        if m:                                            # the first one only: a later "P 4" may be a plot number
+            val = m.group(1).lower()
+            out[key] = val if key == 'type' else min(500, max(int(val), 1 if key == 'people' else 0))
+            t = t[:m.start()] + ' ' + t[m.end():]
+    note = re.sub(r'\s+', ' ', t).strip(' ,;')
     if out['type'] == 'other':                           # a bare type word in the note also counts
         out['type'] = next((ty for ty in TYPES if re.search(rf'\b{ty}\b', note, re.I)), 'other')
     out['injured'] = min(out['injured'], out['people'])

@@ -66,8 +66,8 @@ export function useLineOptions(name: string, unit: string, color: string, range?
   }), [name, unit, color, range?.[0], range?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** p10–p90 band + p50 line (weather forecast). Data order: x, p10, p50, p90. */
-export function useBandOptions(name: string, unit: string, color: string, bars = false) {
+/** p10–p90 band + p50 line (weather forecast). Data order: x, p10, p50, p90, then the recorded values if `actual`. */
+export function useBandOptions(name: string, unit: string, color: string, bars = false, actual = false) {
   return useMemo<Omit<Options, 'width' | 'height'>>(() => ({
     legend: { show: false },
     cursor: { y: false },
@@ -83,9 +83,10 @@ export function useBandOptions(name: string, unit: string, color: string, bars =
         ? { label: `p50 ${unit}`, stroke: color, fill: alpha(color, 0.55), width: 0, paths: uPlot.paths.bars!({ size: [0.7, 12] }), points: { show: false } }
         : { label: `p50 ${unit}`, stroke: color, width: 2, points: { show: false } },
       { label: 'p90', stroke: alpha(color, 0.35), width: 1, points: { show: false } },
+      ...(actual ? [{ label: 'recorded', stroke: token('--fg'), width: 1.5, dash: [4, 3], points: { show: false } }] : []),
     ],
     bands: [{ series: [3, 1], fill: alpha(color, 0.16) }],
-  }), [name, unit, color, bars]);
+  }), [name, unit, color, bars, actual]);
 }
 
 const dateFmt = (_u: uPlot, splits: number[]) => splits.map((s) => new Date(s * 1000).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }));

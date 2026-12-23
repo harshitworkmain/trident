@@ -449,7 +449,7 @@ python -m src.backend.app.tools.simulate --api https://trident.example.org --use
 ```
 
 Do this on a staging deployment, or delete the drill's SOS requests and virtual devices
-(`W-DALIA-01`, `W-DALIA-02`, `W-WESAD-01`, `W-FALL-01`) afterwards.
+(`W-STRESS-01`, `W-STRESS-02`, `W-FALL-01`) afterwards.
 
 ## 8. Scaling limits of the single-node design
 

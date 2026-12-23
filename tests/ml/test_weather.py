@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.ml.weather import calibration, hazards, serving
+from src.ml.weather import calibration, hazards, online, serving
 from src.ml.weather.config import TARGETS, load_config
 from src.ml.weather.features import MIN_HISTORY_H, origin_features, rain24_target, row_features
 from src.ml.weather.predict import finalize
@@ -228,9 +228,76 @@ def test_fetch_observations_offline_fallback(svc, monkeypatch, tmp_path):
     cache = tmp_path / 'open_meteo_chennai_x.parquet'
     synthetic(days=12).to_parquet(cache)
     monkeypatch.setattr(serving, 'fetch_live', boom)
+    monkeypatch.setattr(svc, 'live_cache', tmp_path / 'none.csv')
     monkeypatch.setattr(serving, 'latest_cache', lambda name: cache)
     obs = svc.fetch_observations(hours=168)
     assert obs.attrs['source'] == 'offline-cache' and len(obs) >= 168
     monkeypatch.setattr(serving, 'latest_cache', lambda name: None)
     monkeypatch.setattr(serving, 'load_meteostat_csv', lambda cfg: synthetic(days=12))
     assert svc.fetch_observations(hours=168).attrs['source'] == 'offline-csv'
+
+
+# ─── live calibration ────────────────────────────────────────────────────────
+
+ON = online.settings({'online_calibration': {'smooth_h': 1}})
+
+
+def _live_case(bias: float, n: int = 900, seed: int = 3):
+    """Forecasts whose median is off by `bias`, from every origin of the calibration window."""
+    rng = np.random.default_rng(seed)
+    y = rng.normal(0, 1, n)
+    pos = online.origins(n, MIN_HISTORY_H, ON)
+    pred = np.tile(np.array([-1.28, 0.0, 1.28]) - bias, (len(pos), 48, 1))
+    return {'temp': y}, pos, {'temp': pred}
+
+
+def test_live_calibration_removes_a_recent_bias():
+    values, pos, preds = _live_case(bias=2.0)
+    off = online.fit_all(preds, values, pos, 899, {**ON, 'variables': ['temp']})['temp']
+    assert off.shape == (48, 3) and np.abs(off[:, 1] - 2.0).max() < 0.7       # shrunk, so a little under 2
+    values, pos, preds = _live_case(bias=0.0)
+    assert np.abs(online.fit_all(preds, values, pos, 899, {**ON, 'variables': ['temp']})['temp'][:, 1]).max() < 0.4
+
+
+def test_live_calibration_never_reads_the_future():
+    values, pos, preds = _live_case(bias=1.0)
+    now, cfg = 899, {**ON, 'variables': ['temp']}
+    a = online.fit_all(preds, values, pos, now, cfg)['temp']
+    later = {'temp': np.concatenate([values['temp'], np.full(48, 1e6)])}
+    np.testing.assert_array_equal(a, online.fit_all(preds, later, pos, now, cfg)['temp'])
+    assert pos.max() < now
+
+
+def test_live_calibration_needs_enough_history(svc):
+    short = svc.forecast(synthetic(days=9, seed=7))
+    assert short['calibration'] == {'live': False, 'window_days': 0, 'shift_p50': {}}
+    full = svc.forecast(synthetic(days=40, seed=7))
+    cal = full['calibration']
+    assert cal['live'] and cal['window_days'] == 28 and set(cal['shift_p50']) == {'temp_c', 'rh', 'wind_ms'}
+    assert {'api_mm', 'rain_24h_mm', 'api_watch_mm', 'api_warning_mm'} <= set(full['wetness'])
+
+
+def test_last_live_observations_survive_an_outage(svc, monkeypatch, tmp_path):
+    df = synthetic(days=40)
+    now = df.index[-1] + pd.Timedelta(minutes=20)
+    monkeypatch.setattr(svc, 'live_cache', tmp_path / 'live.csv')
+    monkeypatch.setattr(serving, 'fetch_live', lambda site, n, now=None: df.iloc[-n:])
+    live = svc.fetch_observations(now=now)
+
+    def boom(*a, **k):
+        raise OSError('no network')
+    monkeypatch.setattr(serving, 'fetch_live', boom)
+    saved = svc.fetch_observations(now=now + pd.Timedelta(hours=5))
+    assert saved.attrs['source'] == 'open-meteo-saved' and saved.index[-1] == live.index[-1]
+    np.testing.assert_allclose(saved['temp'], live['temp'], atol=1e-3)
+    monkeypatch.setattr(serving, 'latest_cache', lambda name: None)
+    monkeypatch.setattr(serving, 'load_meteostat_csv', lambda cfg: df)
+    assert svc.fetch_observations(now=now + pd.Timedelta(days=5)).attrs['source'] != 'open-meteo-saved'
+
+
+def test_offline_csv_has_values_and_can_be_forecast_from(svc):
+    from src.ml.weather.data import load_meteostat_csv
+    df = load_meteostat_csv()
+    assert df['temp'].notna().mean() > 0.9 and 990 < df['pres'].mean() < 1020
+    df = df.iloc[-912:]
+    assert svc.current(df)['temp_c'] is not None and len(svc.forecast(df)['horizon']) == 48

@@ -2,11 +2,11 @@
 
 Every loader returns the same frame: a tz-aware UTC hourly DatetimeIndex and canonical columns
     temp (°C), rh (%), rain (mm/h), wind (m/s), gust (m/s), pres (surface hPa), dwpt (°C), cloud (%)
-with `attrs['source']` in {'open-meteo', 'offline-cache', 'offline-csv'}.
+with `attrs['source']` in {'open-meteo', 'open-meteo-saved', 'offline-cache', 'offline-csv'}.
 
 Sources
-- archive : https://archive-api.open-meteo.com/v1/archive   (ERA5/ERA5-Land reanalysis + ERA5T, ~5 day lag)
-- live    : https://api.open-meteo.com/v1/forecast?past_days=..&forecast_days=1  (model analysis up to now)
+- archive : https://archive-api.open-meteo.com/v1/archive   (ERA5/ERA5-Land to 2016, ECMWF IFS from 2017)
+- live    : https://api.open-meteo.com/v1/forecast?past_days=..&forecast_days=1  (for Chennai also ECMWF IFS, checked Dec 2026)
 Both are free and keyless. Requests use timezone=GMT so timestamps are UTC (India has no DST,
 so this is equivalent to asking for Asia/Kolkata and shifting by 5:30).
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -24,7 +25,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from .config import PROJECT_ROOT, RAW_DIR, load_config
+from .config import DATA_ROOT, PROJECT_ROOT, RAW_DIR, load_config
 
 logger = logging.getLogger('weather.data')
 
@@ -122,6 +123,36 @@ def fetch_live(site: dict, hours: int, now: Optional[datetime] = None, timeout: 
     return df
 
 
+def live_cache_path(site_name: str) -> Path:
+    return DATA_ROOT / 'processed' / 'weather' / f'live_{site_name}.csv'
+
+
+def save_live(df: pd.DataFrame, path: Path) -> None:
+    """Keep the last live observations, so a restart without internet still starts from recent weather."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f'.{os.getpid()}.tmp')
+        df.to_csv(tmp)
+        tmp.replace(path)
+    except OSError as exc:
+        logger.warning('could not save live observations: %s', exc)
+
+
+def load_saved_live(path: Path, now: Optional[datetime] = None, max_age_h: int = 48) -> Optional[pd.DataFrame]:
+    """The saved live observations if they are recent enough for the 48 h forecast to still reach the present."""
+    try:
+        df = pd.read_csv(path, index_col='time', parse_dates=['time'])
+    except (OSError, ValueError):
+        return None
+    if df.empty:
+        return None
+    df = clean(df)
+    if pd.Timestamp(now or datetime.now(timezone.utc)) - df.index[-1] > pd.Timedelta(hours=max_age_h):
+        return None
+    df.attrs['source'] = 'open-meteo-saved'
+    return df
+
+
 # ─── Meteostat CSV (offline) ─────────────────────────────────────────────────
 
 def load_meteostat_csv(cfg: Optional[dict] = None, path: Optional[Path] = None) -> pd.DataFrame:
@@ -133,8 +164,8 @@ def load_meteostat_csv(cfg: Optional[dict] = None, path: Optional[Path] = None) 
     pres = raw['pres'] - 0.12 * cfg['site'].get('elevation_m', 0)
     df = pd.DataFrame({'temp': raw['temp'], 'rh': raw['rhum'], 'rain': raw['prcp'],
                        'wind': raw['wspd'] / 3.6, 'gust': raw['wpgt'] / 3.6, 'pres': pres,
-                       'dwpt': raw['dwpt'], 'cloud': np.nan},
-                      index=pd.DatetimeIndex(raw['time']).tz_localize('UTC'))
+                       'dwpt': raw['dwpt'], 'cloud': np.nan})
+    df.index = pd.DatetimeIndex(raw['time']).tz_localize('UTC')      # set after: index= would align and blank it
     df.index.name = 'time'
     df = clean(df)
     df.attrs['source'] = 'offline-csv'

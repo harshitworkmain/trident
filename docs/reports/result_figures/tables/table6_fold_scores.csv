@@ -1,0 +1,35 @@
+﻿Head,Model,Fold 1,Fold 2,Fold 3,Fold 4,Fold 5
+Stress,Logistic reg.,0.782,0.972,0.807,0.850,0.957
+Stress,XGBoost,0.899,0.804,0.828,0.734,0.983
+Stress,LightGBM,0.916,0.806,0.853,0.735,0.969
+Stress,Extra-Trees,0.929,0.903,0.846,0.796,0.989
+Stress,MLP,0.860,0.949,0.783,0.846,0.983
+Stress,1D-CNN,0.777,0.909,0.797,0.887,0.997
+Stress,MiniRocket,0.891,0.982,0.900,0.887,1.000
+Fall,Logistic reg.,0.712,0.706,0.628,0.682,0.726
+Fall,XGBoost,0.847,0.844,0.747,0.813,0.851
+Fall,LightGBM,0.846,0.837,0.748,0.811,0.851
+Fall,Extra-Trees,0.873,0.889,0.835,0.844,0.896
+Fall,MLP,0.745,0.746,0.658,0.700,0.762
+Fall,1D-CNN,0.874,0.875,0.778,0.840,0.810
+Activity,Logistic reg.,0.716,0.736,0.735,0.748,0.741
+Activity,XGBoost,0.750,0.783,0.759,0.799,0.806
+Activity,LightGBM,0.753,0.784,0.762,0.797,0.802
+Activity,Extra-Trees,0.773,0.802,0.785,0.810,0.825
+Activity,MLP,0.743,0.765,0.734,0.782,0.791
+Activity,1D-CNN,0.731,0.761,0.744,0.793,0.796
+Activity,MiniRocket,0.717,0.752,0.739,0.757,0.768
+HR-trust,Logistic reg.,0.725,0.720,0.738,0.727,0.721
+HR-trust,XGBoost,0.754,0.744,0.761,0.736,0.739
+HR-trust,LightGBM,0.754,0.742,0.760,0.735,0.739
+HR-trust,Extra-Trees,0.758,0.750,0.766,0.738,0.747
+HR-trust,MLP,0.749,0.747,0.752,0.732,0.730
+HR-trust,1D-CNN,0.770,0.759,0.768,0.739,0.746
+HR-trust,MiniRocket,0.736,0.726,0.743,0.740,0.733
+Rhythm,Logistic reg.,0.904,0.920,0.803,0.840,0.933
+Rhythm,XGBoost,0.919,0.920,0.825,0.860,0.933
+Rhythm,LightGBM,0.919,0.919,0.824,0.860,0.933
+Rhythm,Extra-Trees,0.919,0.918,0.815,0.861,0.937
+Rhythm,MLP,0.925,0.916,0.831,0.865,0.943
+Rhythm,1D-CNN,0.942,0.956,0.879,0.886,0.954
+Rhythm,MiniRocket,0.924,0.938,0.832,0.870,0.942

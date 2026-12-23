@@ -55,7 +55,7 @@ function Kpis() {
       <Stat label="Open alerts" value={<CountUp value={k.alerts} />} tone={k.alerts ? 'critical' : undefined} sub="not acknowledged" />
       <Stat label="Teams free" value={<CountUp value={k.teamsFree} />} unit={`/ ${k.teamsTotal}`} sub={capacity?.status === 'exhausted' ? 'no team free' : strained ? 'capacity strained' : 'available with capacity'} tone={strained ? 'warning' : undefined} />
       <Stat label="Wearables online" value={<CountUp value={k.online} />} unit={`/ ${k.devTotal}`} sub={k.critical ? `${k.critical} in critical state` : 'none critical'} />
-      <Stat label="Avg response" value={<CountUp value={summary.data?.avg_response_min ?? null} digits={1} />} unit="min" sub="created → on scene" />
+      <Stat label="Avg response" value={<CountUp value={summary.data?.avg_response_min ?? null} digits={1} />} unit="min" sub="request → team assigned" />
     </div>
   );
 }

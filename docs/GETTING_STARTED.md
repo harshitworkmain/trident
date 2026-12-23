@@ -31,6 +31,7 @@ of the console, see [USER_GUIDE.md](USER_GUIDE.md).
 | Wearable ML | `src/ml/wearable/` | Tier-1 heads (activity, fall, heart rhythm, HR trust, stress) and Tier-2 fusion. Served from `models/wearable/`. |
 | Weather model | `src/ml/weather/` | 48-hour forecast and hazard flags for Chennai. Served from `models/weather/`. See [WEATHER_MODEL.md](WEATHER_MODEL.md). |
 | Replay simulator | `src/backend/app/tools/simulate.py` | Virtual wearables that stream real recorded sessions into the API. |
+| Demo scenarios | `src/backend/app/tools/demo.py`, `src/backend/app/demo/` | 43 situations with a pass or fail result; also behind the Demo control page. |
 | Wearable firmware | `src/firmware/` | ESP32 firmware that posts a telemetry frame every 1.5 s. See [src/firmware/README.md](../src/firmware/README.md). |
 | ROV serial bridge | `src/rov/bridge.py` | Connects a physical ROV on a USB serial port to the API. |
 | ROV vision worker | `src/cv/vision/` | Camera to YOLOv8n person/object detection and LBPH face recognition, streamed to the mission dashboard. See [src/cv/README.md](../src/cv/README.md). |
@@ -175,7 +176,7 @@ Open http://localhost:8000.
 
 4. The wearable models and the weather service load in background threads, and the job
    scheduler starts (device liveness, auto-triage, alert escalation, ROV simulation, weather
-   refresh every 30 minutes, river data every 3 hours, retention).
+   refresh every 15 minutes, rescue routes every 30 s, river data every 3 hours, retention).
 
 If `TRIDENT_ADMIN_PASSWORD` is set and no `admin` user exists yet, an `admin` account is created
 with that password instead.
@@ -233,12 +234,12 @@ python -m src.backend.app.tools.simulate --with-sos
 The simulator:
 
 1. Logs in as `admin` / `trident-demo-2026` (change with `--user` and `--password`).
-2. Registers four virtual wearables (`W-DALIA-01`, `W-DALIA-02`, `W-WESAD-01`, `W-FALL-01`), or
+2. Registers three virtual wearables (`W-STRESS-01`, `W-STRESS-02`, `W-FALL-01`), or
    rotates their keys if they already exist.
 3. With `--with-sos`, files three public SOS requests and links two of them to wearables.
 4. Streams real recorded sessions as schema-2 telemetry frames through `/api/v1/telemetry`, the
-   same path as hardware: PPG-DaLiA daily life, a WESAD session through its stress phase, and a
-   recorded fall followed by lying still. Each session loops as a new boot when it ends.
+   same path as hardware: two Stress-Predict sessions, and recorded activities with a fall followed
+   by lying still. No served model was trained on these people. Each session loops as a new boot when it ends.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -257,7 +258,7 @@ python -m src.backend.app.tools.simulate --with-sos --speed 4
 Watch `/wearables` and `/ops`. The fall device (`W-FALL-01`) produces a fall alert after the
 recorded fall and an escalation while the wearer lies still.
 
-The simulator needs local data files that are not in git; see [section 11](#11-data-and-model-files).
+`W-FALL-01` needs `data/recordings/hifd.json`, which is not in git; see [section 11](#11-data-and-model-files).
 Press `Ctrl+C` to stop it.
 
 ### 7.3 Terminal 3: the vision worker (demo source)
@@ -332,14 +333,35 @@ the queue.
 The real webhook, `POST /api/v1/sms/inbound`, stays disabled (HTTP 503) until
 `TRIDENT_SMS_SECRET` is set; the gateway must then send that value in the `X-SMS-Secret` header.
 
+### 7.6 Every scenario from the command line
+
+```bash
+python -m src.backend.app.tools.demo
+```
+
+Runs all 43 scenarios in about 5 minutes and prints pass or fail for each. It starts its own server on a free port with
+an empty database, breaks it where a scenario needs that (kill, locked database, no internet, no models) and deletes it
+afterwards, so your data is not touched. The last results are in
+[reports/DEMO_SCENARIOS.md](reports/DEMO_SCENARIOS.md).
+
+| Option | Meaning |
+|---|---|
+| `--list` | Show the scenarios and what must happen |
+| `cardiac_arrest no_teams` | Run only these |
+| `-v` | Show every step, not only those of failed scenarios |
+| `--speed 1` | Bands in real time instead of 10× |
+| `--report FILE.md` | Save the results, also as `.json` |
+| `--api http://localhost:8000` | Use a running server. Its history keeps the cancelled demo requests; **End demo** on the Demo control page removes them |
+
 ## 8. Run the tests
 
 ```bash
 python -m pytest tests
 ```
 
-There are 128 tests (49 backend, 79 ML): `tests/backend` (API, auth, SOS, telemetry, ROV, vision, resilience) and
-`tests/ml` (wearable features, emulator, fusion, runtime, weather, vision pipeline). Each backend
+There are about 190 tests: `tests/backend` (API, auth, SOS, telemetry, other wearables, dispatch, routes, flood replay, ROV,
+vision, resilience, demo control), `tests/ml` (wearable features, emulator, fusion, runtime, open format, weather, agencies, vision pipeline)
+and `tests/routing` (road network and flood conditions). Each backend
 test module uses a fresh temporary SQLite database, so the tests never touch
 `data/databases/trident.db`. The weather tests run without network access.
 
@@ -480,6 +502,7 @@ TRIDENT_SMS_NUMBER=+91 90000 00000
 | `TRIDENT_SMS_SECRET` | empty | Shared secret for `POST /api/v1/sms/inbound` (header `X-SMS-Secret`). Empty disables the webhook. The admin SMS test works either way. |
 | `TRIDENT_SMS_NUMBER` | empty | Control-room number shown on the public site for SMS SOS. |
 | `TRIDENT_PUBLIC_URL` | `http://localhost:8000` | Public base URL used in tracking links sent back to SMS requesters. |
+| `TRIDENT_GOOGLE_CLIENT_ID`, `TRIDENT_GOOGLE_CLIENT_SECRET` | empty | Google Health sign-in for Fitbits that cannot share live. Empty turns it off. Setup: [ANY_WEARABLE.md](ANY_WEARABLE.md). |
 | `TRIDENT_EXPOSE_DOCS` | unset | `true` or `1` serves `/api/docs` and `/api/openapi.json` in production too. Outside production they are always served. |
 | `HOST` | `127.0.0.1` | Bind address for `python app.py` only. |
 | `PORT` | `8000` | Port for `python app.py` and the Docker image. |
@@ -507,21 +530,27 @@ telemetry, unacknowledged alerts escalate after 120 s, and auto-dispatch handles
 |---|---|---|---|
 | `models/wearable/` (`registry.json` and one folder per head: `activity`, `fall`, `hr_trust`, `rhythm`, `stress`) | yes | API server (wearable ML) | Telemetry is still stored, but without ML health states. `/readyz` reports `wearable_ml.ok: false`. |
 | `models/weather/` (`registry.json`, `1.0.0/`) | yes | API server (weather) | The weather page is empty. `/readyz` reports `weather.ok: false`. |
-| `data/processed/wearable/frames/ppg_dalia.parquet`, `wesad.parquet`, `hifd.parquet` | no | Replay simulator | The simulator stops with a file-not-found error. |
+| `data/recordings/public.json` | yes | Both wearable simulators, flood replay | `simulate_open` sends invented readings, `simulate` stops with a message, and callers in the flood replay have no wearables. |
+| `data/recordings/hifd.json` | no (HIFD states no licence) | The falls in both simulators and the flood replay | No recorded falls: `simulate_open` invents one, the others leave it out. |
+| `data/floods/` | yes | Flood replay | The Flood replay page reports that the records are missing. |
 | `data/raw/weather/` (Open-Meteo archive cache, `chennai_historical.csv`) | no | Weather offline fallback, weather training | Serving uses the live Open-Meteo API; without network and without these files there is no forecast. |
 | `data/databases/trident.db` | no | API server (SQLite) | Created on first start. |
 
-The simulator's frame tables are generated from the public datasets by the wearable pipeline:
+The recordings are pieces of public datasets that no served model was trained on: BIDMC (ODC-BY 1.0, patients
+with an oximeter), MIMIC PERform AF (ODbL 1.0, heartbeats with and without atrial fibrillation), Stress-Predict
+(MIT, wrist band) and HIFD (acted falls). The alarm thresholds, unlike the models, were chosen with HIFD and
+Stress-Predict. To cut them again:
 
 ```bash
-python -m src.ml.wearable.pipeline compact ppg_dalia wesad hifd
-python -m src.ml.wearable.pipeline frames ppg_dalia wesad hifd
+python -m src.ml.wearable.data.compact hifd stress_predict
+python -m src.backend.app.tools.build_recordings
 ```
 
 This needs the downloaded dataset archives under `data/raw/wearable_ml_datasets/` and the full
 `requirements.txt` environment. Where to get the datasets and how the pipeline works:
-[TRAINING_GUIDE.md](TRAINING_GUIDE.md). If someone on the team already has the files, copying the
-three `.parquet` files into `data/processed/wearable/frames/` is enough for the simulator.
+[TRAINING_GUIDE.md](TRAINING_GUIDE.md). BIDMC is only used here: put its `bidmc_NN_Numerics.csv` files in
+`data/raw/wearable_ml_datasets/bidmc_numerics/`. If someone on the team already has `hifd.json`, copying it
+into `data/recordings/` is enough.
 
 ## 12. Troubleshooting
 
@@ -544,10 +573,10 @@ features.
 | Log line `web UI not built (...index.html missing)`, and `/` returns 404 | The console has not been built. | Run `npm ci` and `npm run build` in `src/frontend/web`, then restart the server. |
 | Console loads but looks stale after a frontend change | Old build, or the service worker cached the old shell. | Rebuild, then hard-reload (Ctrl+Shift+R). If needed, unregister the service worker in DevTools, Application. |
 | `/readyz` shows `wearable_ml.ok: false`, wearables show no health state | `models/wearable/` missing or incomplete, `onnxruntime` not installed, or `TRIDENT_ML_ENABLED=false`. | Check the `error` field in `/readyz`, restore `models/wearable/` from git, `pip install -r requirements-prod.txt`. |
-| `/readyz` shows `weather.ok: false`, or the weather page is empty | No internet access to `api.open-meteo.com` and no local cache under `data/raw/weather/`, `lightgbm` missing, or `TRIDENT_WEATHER_ENABLED=false`. | Check network and the `error` field. The forecast refreshes every 30 minutes on its own. Recreate the cache with `python -m src.ml.weather.data`. |
+| `/readyz` shows `weather.ok: false`, or the weather page is empty | No internet access to `api.open-meteo.com` and no local cache under `data/raw/weather/`, `lightgbm` missing, or `TRIDENT_WEATHER_ENABLED=false`. | Check network and the `error` field. The forecast refreshes every 15 minutes on its own (every 2 minutes while offline). Recreate the cache with `python -m src.ml.weather.data`. |
 | `/readyz` shows `database` with `database is locked or read-only` | Another process holds the SQLite write lock: a second server on the same file, a database browser with an open write transaction, or the file is on a network or synced drive. | Run one server per database file. Close database tools. Keep `data/databases/` on a local disk. |
 | `AttributeError: module 'cv2' has no attribute 'face'` | The vision worker needs the OpenCV **contrib** build, but `opencv-python` (or `opencv-python-headless`) is installed and shadows it. | `pip uninstall -y opencv-python opencv-python-headless opencv-contrib-python` then `pip install "opencv-contrib-python>=4.11"`. |
-| Simulator: `FileNotFoundError ... frames/ppg_dalia.parquet` | The frame tables are not present locally. | See [section 11](#11-data-and-model-files). |
+| Simulator: `data/recordings is missing` | The recorded readings are not present locally. | See [section 11](#11-data-and-model-files). |
 | Simulator: HTTP 401 on login | Demo users are not seeded (production mode, or `TRIDENT_SEED_DEMO_USERS=false`), or the password differs. | Pass `--user` and `--password` for an existing admin. |
 | Logged out after every server restart | Outside production the JWT secret is random per process. | Expected. Set `TRIDENT_JWT_SECRET` in `.env` to keep sessions across restarts. |
 | HTTP 429 with `Retry-After` | Per-IP rate limit on SOS, login, tracking or SMS. | Wait, or raise `TRIDENT_SOS_RATE_PER_MIN` / `TRIDENT_LOGIN_RATE_PER_MIN` for local testing. |

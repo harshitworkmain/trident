@@ -1,0 +1,10 @@
+﻿Item,Value
+Place,"Chennai (13.0827, 80.2707)"
+Hourly rows,"103,560"
+Training,2015-01-09 to 2025-04-24
+Calibration and model choice,"2025-04-24 to 2025-10-24, 1,448 forecasts"
+Test year,"2025-10-24 to 2026-10-24, 2,905 forecasts"
+Final models,Refitted on all data up to 2026-10-24
+New weather,"2026-10-25 to 2026-12-19, 448 forecasts, every 3 h"
+Models,"78 LightGBM quantile models and one GRU (64 units, last 72 h)"
+Training time,35 min on a CPU

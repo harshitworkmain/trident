@@ -16,13 +16,15 @@ const VAR_META: Record<ForecastVar, { name: string; unit: string; color: string;
   rh: { name: 'Humidity', unit: '%', color: '--series-5', digits: 0 },
 };
 
-function BandChart({ v, fc }: { v: ForecastVar; fc: Forecast }) {
+/** `actual`: what was recorded for the same hours (flood replay only). */
+export function BandChart({ v, fc, actual }: { v: ForecastVar; fc: Forecast; actual?: (number | null)[] }) {
   const m = VAR_META[v];
-  const opts = useBandOptions(m.name, m.unit, token(m.color), m.bars);
+  const opts = useBandOptions(m.name, m.unit, token(m.color), m.bars, !!actual);
   const data = useMemo<AlignedData>(() => {
     const h = fc.horizon;
-    return [h.map((s) => Date.parse(s.time) / 1000), h.map((s) => s[v]?.p10 ?? null), h.map((s) => s[v]?.p50 ?? null), h.map((s) => s[v]?.p90 ?? null)];
-  }, [fc, v]);
+    return [h.map((s) => Date.parse(s.time) / 1000), h.map((s) => s[v]?.p10 ?? null), h.map((s) => s[v]?.p50 ?? null), h.map((s) => s[v]?.p90 ?? null),
+      ...(actual ? [h.map((_, i) => actual[i] ?? null)] : [])];
+  }, [fc, v, actual]);
   const peak = fc.horizon.reduce((best, s) => (s[v] && s[v].p50 > (best?.[v]?.p50 ?? -Infinity) ? s : best), fc.horizon[0]);
   const total = v === 'rain_mm' ? fc.horizon.reduce((a, s) => a + (s.rain_mm?.p50 ?? 0), 0) : null;
   return (
@@ -93,7 +95,7 @@ export default function WeatherPage() {
   const [hours, setHours] = useState(48);
   const liveWx = useLive((s) => s.weather);
   const cur = useAsync(() => api.weatherCurrent(), []);
-  const fc = useAsync(() => api.forecast(hours), [hours]);
+  const fc = useAsync(() => api.forecast(hours), [hours, liveWx]);
   const card = useAsync(() => api.modelCard(), []);
   const w = liveWx ?? cur.data;
 
@@ -114,7 +116,13 @@ export default function WeatherPage() {
           <Stat label="Rain" value={num(w.rain_mm, 1)} unit="mm/h" />
           <Stat label="Wind" value={num(w.wind_ms, 1)} unit="m/s" sub={w.gust_ms != null ? `gusts ${num(w.gust_ms, 1)} m/s` : undefined} />
           <Stat label="Pressure" value={num(w.pressure_hpa, 1)} unit="hPa" />
-          <Stat label="Observed" value={<span className="mono">{hhmm(w.observed_at)}</span>} sub={`${ago(w.observed_at)} ago · ${w.source === 'offline-csv' ? 'offline CSV fallback' : 'Open-Meteo'}`} />
+          <Stat label="Observed" value={<span className="mono">{hhmm(w.observed_at)}</span>} sub={`${ago(w.observed_at)} ago · ${w.source === 'open-meteo' ? 'Open-Meteo, live' : w.source === 'open-meteo-saved' ? 'Open-Meteo, saved copy' : 'offline data'}`} />
+        </div>
+      )}
+
+      {w?.stale && (
+        <div className="banner banner--warning" role="alert">
+          <div><strong>No live weather.</strong> The last observations are {ago(w.observed_at)} old. This forecast is for reference only: hazards and rescue routes do not use it. Trident retries every 2 minutes.</div>
         </div>
       )}
 
@@ -122,10 +130,15 @@ export default function WeatherPage() {
         <Panel title={`Forecast, next ${hours} h`} className="wx-charts"
           actions={fc.data ? <span className="muted mono">model {fc.data.model_version} · run {dayHhmm(fc.data.generated_at)}</span> : undefined}>
           {fc.loading && !fc.data ? <Skeleton rows={10} /> : fc.error && !fc.data ? <ErrorState error={fc.error} onRetry={fc.reload} /> : !fc.data?.horizon.length ? (
-            <Empty title="No forecast available">The forecast job runs every 30 minutes.</Empty>
+            <Empty title="No forecast available">The forecast job runs every 15 minutes.</Empty>
           ) : (
             <>
               <p className="chart-legend"><span className="lg-line" />median (p50) <span className="lg-band" />10th–90th percentile</p>
+              {fc.data.calibration && (
+                <p className="muted">{fc.data.calibration.live
+                  ? `Temperature, humidity and wind are corrected against the last ${num(fc.data.calibration.window_days)} days of live weather.`
+                  : 'Not enough recent live weather yet to correct the model; the fixed 2025 correction is used.'}</p>
+              )}
               <div className="fcharts">{FORECAST_VARS.map((v) => <BandChart key={v} v={v} fc={fc.data!} />)}</div>
             </>
           )}
@@ -143,6 +156,9 @@ export default function WeatherPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {fc.data?.agencies && (
+              <p className="field-hint">Rain the weather agencies expect in the next 24 h: {fc.data.agencies.items.map((a) => `${a.name} ${num(a.rain_24h_mm)} mm`).join(', ')}. They can add a heavy-rain hazard the Trident model misses. {fc.data.agencies.attribution}.</p>
             )}
           </Panel>
           <ModelCardPanel card={card.data} loading={card.loading} error={card.error} onRetry={card.reload} />

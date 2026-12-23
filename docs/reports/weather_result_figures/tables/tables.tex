@@ -1,0 +1,169 @@
+% Needs \usepackage{booktabs}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Stored backtest on the test year (24 Oct 2025 to 24 Oct 2026, 2,905 forecasts). Coverage is the share inside the 80\% range.}\label{tab:weather_table1_error_by_horizon}
+\begin{tabular}{lllllllllll}
+\toprule
+Variable & Hours ahead & Model & MAE & RMSE & MAE, persistence & MAE, same hour yesterday & Better than persistence & Better than same hour yesterday & Coverage before & Coverage after \\
+\midrule
+Temperature ($^\circ$C) & 1 & Blend & 0.393 & 0.603 & 0.645 & 0.856 & 39\% & 54\% & 65\% & 73\% \\
+Temperature ($^\circ$C) & 6 & LightGBM & 0.689 & 0.972 & 2.708 & 0.865 & 75\% & 20\% & 74\% & 83\% \\
+Temperature ($^\circ$C) & 12 & Blend & 0.790 & 1.085 & 3.560 & 0.864 & 78\% & 9\% & 70\% & 79\% \\
+Temperature ($^\circ$C) & 24 & Blend & 0.805 & 1.121 & 0.864 & 0.864 & 7\% & 7\% & 73\% & 82\% \\
+Temperature ($^\circ$C) & 48 & Blend & 0.954 & 1.295 & 1.059 & 1.059 & 10\% & 10\% & 70\% & 79\% \\
+Humidity (\%) & 1 & LightGBM & 2.524 & 3.624 & 3.706 & 6.180 & 32\% & 59\% & 67\% & 73\% \\
+Humidity (\%) & 6 & Blend & 4.727 & 6.339 & 13.875 & 6.272 & 66\% & 25\% & 74\% & 77\% \\
+Humidity (\%) & 12 & Blend & 5.253 & 7.018 & 18.276 & 6.273 & 71\% & 16\% & 74\% & 76\% \\
+Humidity (\%) & 24 & Blend & 5.648 & 7.558 & 6.273 & 6.273 & 10\% & 10\% & 73\% & 79\% \\
+Humidity (\%) & 48 & Blend & 6.791 & 8.917 & 8.087 & 8.087 & 16\% & 16\% & 69\% & 76\% \\
+Rain (mm/h) & 1 & Blend & 0.123 & 0.814 & 0.141 & 0.231 & 13\% & 47\% & 76\% & 81\% \\
+Rain (mm/h) & 6 & Blend & 0.162 & 0.940 & 0.256 & 0.264 & 37\% & 39\% & 73\% & 80\% \\
+Rain (mm/h) & 12 & Blend & 0.165 & 0.952 & 0.265 & 0.264 & 38\% & 37\% & 76\% & 79\% \\
+Rain (mm/h) & 24 & GRU & 0.170 & 0.974 & 0.265 & 0.265 & 36\% & 36\% & 77\% & 81\% \\
+Rain (mm/h) & 48 & GRU & 0.171 & 0.982 & 0.290 & 0.290 & 41\% & 41\% & 83\% & 80\% \\
+Wind (m/s) & 1 & Blend & 0.425 & 0.603 & 0.472 & 0.816 & 10\% & 48\% & 80\% & 71\% \\
+Wind (m/s) & 6 & Blend & 0.636 & 0.825 & 1.046 & 0.788 & 39\% & 19\% & 81\% & 76\% \\
+Wind (m/s) & 12 & Blend & 0.656 & 0.860 & 1.253 & 0.788 & 48\% & 17\% & 81\% & 78\% \\
+Wind (m/s) & 24 & Blend & 0.698 & 0.920 & 0.787 & 0.787 & 11\% & 11\% & 82\% & 77\% \\
+Wind (m/s) & 48 & Blend & 0.814 & 1.060 & 0.924 & 0.924 & 12\% & 12\% & 80\% & 73\% \\
+Pressure (hPa) & 1 & Blend & 0.225 & 0.302 & 0.562 & 0.830 & 60\% & 73\% & 75\% & 74\% \\
+Pressure (hPa) & 6 & Blend & 0.455 & 0.580 & 1.930 & 0.827 & 76\% & 45\% & 77\% & 79\% \\
+Pressure (hPa) & 12 & Blend & 0.581 & 0.739 & 1.090 & 0.827 & 47\% & 30\% & 77\% & 79\% \\
+Pressure (hPa) & 24 & Blend & 0.761 & 0.964 & 0.829 & 0.829 & 8\% & 8\% & 76\% & 76\% \\
+Pressure (hPa) & 48 & Blend & 1.180 & 1.464 & 1.266 & 1.266 & 7\% & 7\% & 73\% & 72\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Mean pinball loss of every candidate on the test year (lower is better). * marks the model Trident uses, chosen on the six months before.}\label{tab:weather_table2_candidates}
+\begin{tabular}{llllllll}
+\toprule
+Variable & Hours ahead & Persistence & Same hour yesterday & Climatology & LightGBM & GRU & Blend \\
+\midrule
+Temperature ($^\circ$C) & 1--3 & 0.3663 & 0.3006 & 0.3914 & 0.1624 & 0.1777 & 0.1646* \\
+Temperature ($^\circ$C) & 4--6 & 0.7169 & 0.3009 & 0.3910 & 0.2222* & 0.2561 & 0.2282 \\
+Temperature ($^\circ$C) & 7--12 & 0.9889 & 0.3008 & 0.3914 & 0.2531 & 0.2807 & 0.2547* \\
+Temperature ($^\circ$C) & 13--24 & 0.7344 & 0.3008 & 0.3917 & 0.2698 & 0.2856 & 0.2675* \\
+Temperature ($^\circ$C) & 25--48 & 0.7846 & 0.3636 & 0.3933 & 0.3090 & 0.3265 & 0.3073* \\
+Humidity (\%) & 1--3 & 2.0315 & 2.0594 & 2.4627 & 1.0615* & 1.1375 & 1.0659 \\
+Humidity (\%) & 4--6 & 3.7822 & 2.0616 & 2.4643 & 1.4525 & 1.6115 & 1.4733* \\
+Humidity (\%) & 7--12 & 4.9643 & 2.0617 & 2.4661 & 1.6301 & 1.7434 & 1.6250* \\
+Humidity (\%) & 13--24 & 3.8895 & 2.0616 & 2.4655 & 1.7740 & 1.8343 & 1.7551* \\
+Humidity (\%) & 25--48 & 4.2169 & 2.5875 & 2.4626 & 2.0647 & 2.0957 & 2.0329* \\
+Rain (mm/h) & 1--3 & 0.0931 & 0.1180 & 0.0762 & 0.0563 & 0.0573 & 0.0561* \\
+Rain (mm/h) & 4--6 & 0.1150 & 0.1181 & 0.0764 & 0.0630 & 0.0641 & 0.0628* \\
+Rain (mm/h) & 7--12 & 0.1224 & 0.1181 & 0.0760 & 0.0641 & 0.0660 & 0.0644* \\
+Rain (mm/h) & 13--24 & 0.1241 & 0.1179 & 0.0756 & 0.0667 & 0.0674* & 0.0665 \\
+Rain (mm/h) & 25--48 & 0.1308 & 0.1320 & 0.0757 & 0.0701 & 0.0708* & 0.0698 \\
+Wind (m/s) & 1--3 & 0.2043 & 0.2601 & 0.2979 & 0.1568 & 0.1687 & 0.1585* \\
+Wind (m/s) & 4--6 & 0.2990 & 0.2601 & 0.2987 & 0.1971 & 0.2124 & 0.1983* \\
+Wind (m/s) & 7--12 & 0.3668 & 0.2601 & 0.2988 & 0.2108 & 0.2276 & 0.2113* \\
+Wind (m/s) & 13--24 & 0.3260 & 0.2600 & 0.2989 & 0.2237 & 0.2293 & 0.2203* \\
+Wind (m/s) & 25--48 & 0.3540 & 0.3022 & 0.2992 & 0.2572 & 0.2603 & 0.2526* \\
+Pressure (hPa) & 1--3 & 0.2829 & 0.2625 & 0.5794 & 0.0926 & 0.0949 & 0.0915* \\
+Pressure (hPa) & 4--6 & 0.5328 & 0.2624 & 0.5790 & 0.1354 & 0.1406 & 0.1321* \\
+Pressure (hPa) & 7--12 & 0.4520 & 0.2625 & 0.5790 & 0.1701 & 0.1754 & 0.1671* \\
+Pressure (hPa) & 13--24 & 0.4623 & 0.2627 & 0.5789 & 0.2209 & 0.2279 & 0.2164* \\
+Pressure (hPa) & 25--48 & 0.5355 & 0.4034 & 0.5788 & 0.3329 & 0.3306 & 0.3227* \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Heavy rain, Trident model on the test year. 24-hour events come from 3 separate storms.}\label{tab:weather_table3_heavy_rain_model}
+\begin{tabular}{lllllllll}
+\toprule
+Event & When & Estimate & Happened & Forecast & Caught & Hit rate & False alarm ratio & CSI \\
+\midrule
+Rain $\geq$ 7.6 mm in an hour & 1--3 h & p50 & 28 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 1--3 h & p90 & 28 & 34 & 8 & 29\% & 76\% & 0.15 \\
+Rain $\geq$ 7.6 mm in an hour & 4--6 h & p50 & 28 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 4--6 h & p90 & 28 & 19 & 1 & 4\% & 95\% & 0.02 \\
+Rain $\geq$ 7.6 mm in an hour & 7--12 h & p50 & 55 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 7--12 h & p90 & 55 & 20 & 0 & 0\% & 100\% & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 13--24 h & p50 & 108 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 13--24 h & p90 & 108 & 4 & 0 & 0\% & 100\% & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 25--48 h & p50 & 216 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 7.6 mm in an hour & 25--48 h & p90 & 216 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 64.5 mm in 24 h & Next 24 hours & p50 & 35 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 64.5 mm in 24 h & Next 24 hours & p90 & 35 & 26 & 15 & 43\% & 42\% & 0.33 \\
+Rain $\geq$ 64.5 mm in 24 h & 25 to 48 hours ahead & p50 & 35 & 0 & 0 & 0\% & -- & 0.00 \\
+Rain $\geq$ 64.5 mm in 24 h & 25 to 48 hours ahead & p90 & 35 & 24 & 15 & 43\% & 38\% & 0.34 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Rain $\geq$ 64.5 mm in 24 h, forecasts of the weather agencies (archived, issued before the forecast time) and the rule Trident builds on them.}\label{tab:weather_table4_heavy_rain_agencies}
+\begin{tabular}{llllllllll}
+\toprule
+Period & Storms & When & Source & Happened & Forecast & Caught & Hit rate & False alarm ratio & CSI \\
+\midrule
+Test year & 3 & Next 24 hours & ECMWF & 35 & 0 & 0 & 0\% & -- & 0.00 \\
+Test year & 3 & Next 24 hours & NOAA GFS & 35 & 10 & 7 & 20\% & 30\% & 0.18 \\
+Test year & 3 & Next 24 hours & DWD ICON & 35 & 6 & 3 & 9\% & 50\% & 0.08 \\
+Test year & 3 & Next 24 hours & Rule: watch or warning & 35 & 16 & 10 & 29\% & 38\% & 0.24 \\
+Test year & 3 & Next 24 hours & Rule: warning & 35 & 0 & 0 & 0\% & -- & 0.00 \\
+Test year & 3 & 25 to 48 hours ahead & ECMWF & 35 & 4 & 2 & 6\% & 50\% & 0.05 \\
+Test year & 3 & 25 to 48 hours ahead & NOAA GFS & 35 & 12 & 4 & 11\% & 67\% & 0.09 \\
+Test year & 3 & 25 to 48 hours ahead & DWD ICON & 35 & 0 & 0 & 0\% & -- & 0.00 \\
+Test year & 3 & 25 to 48 hours ahead & Rule: watch or warning & 35 & 16 & 6 & 17\% & 62\% & 0.13 \\
+Test year & 3 & 25 to 48 hours ahead & Rule: warning & 35 & 4 & 2 & 6\% & 50\% & 0.05 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & Next 24 hours & ECMWF & 52 & 9 & 7 & 13\% & 22\% & 0.13 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & Next 24 hours & NOAA GFS & 52 & 21 & 15 & 29\% & 29\% & 0.26 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & Next 24 hours & DWD ICON & 52 & 21 & 12 & 23\% & 43\% & 0.20 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & Next 24 hours & Rule: watch or warning & 52 & 33 & 19 & 37\% & 42\% & 0.29 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & Next 24 hours & Rule: warning & 52 & 13 & 9 & 17\% & 31\% & 0.16 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & 25 to 48 hours ahead & ECMWF & 52 & 23 & 11 & 21\% & 52\% & 0.17 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & 25 to 48 hours ahead & NOAA GFS & 52 & 19 & 4 & 8\% & 79\% & 0.06 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & 25 to 48 hours ahead & DWD ICON & 52 & 11 & 6 & 12\% & 45\% & 0.11 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & 25 to 48 hours ahead & Rule: watch or warning & 52 & 42 & 15 & 29\% & 64\% & 0.19 \\
+25 Jan 2024 to 21 Dec 2026 & 5 & 25 to 48 hours ahead & Rule: warning & 52 & 20 & 8 & 15\% & 60\% & 0.12 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Weather after the training data (from 25 Oct 2026, 448 forecasts for the real input, 400 for ERA5), mean over 1--48 h, without and with the live correction. 95\% CI from resampled 5-day blocks.}\label{tab:weather_table5_new_weather}
+\begin{tabular}{llllllllll}
+\toprule
+Input & Variable & MAE without & MAE with & Change (95\% CI) & MAE, same hour yesterday & Pinball without & Pinball with & Coverage without & Coverage with \\
+\midrule
+Trident's real input (ECMWF IFS) & Temperature ($^\circ$C) & 0.715 & 0.700 & -2.1\% (-6.5\% to +1.7\%) & 0.888 & 0.2336 & 0.2286 & 82\% & 81\% \\
+Trident's real input (ECMWF IFS) & Humidity (\%) & 5.035 & 5.124 & +1.8\% (-2.2\% to +5.1\%) & 6.545 & 1.6814 & 1.7189 & 83\% & 82\% \\
+Trident's real input (ECMWF IFS) & Rain (mm/h) & 0.104 & 0.104 & not corrected & 0.183 & 0.0483 & 0.0483 & 81\% & 81\% \\
+Trident's real input (ECMWF IFS) & Wind (m/s) & 0.710 & 0.677 & -4.6\% (-11.0\% to +1.8\%) & 0.887 & 0.2240 & 0.2155 & 72\% & 79\% \\
+Trident's real input (ECMWF IFS) & Pressure (hPa) & 0.841 & 0.841 & not corrected & 1.134 & 0.2722 & 0.2722 & 69\% & 69\% \\
+NOAA GFS input & Temperature ($^\circ$C) & 0.839 & 0.772 & -8.0\% (-14.3\% to -1.7\%) & 0.939 & 0.2828 & 0.2607 & 80\% & 81\% \\
+NOAA GFS input & Humidity (\%) & 6.109 & 5.016 & -17.9\% (-23.8\% to -11.6\%) & 6.557 & 2.0224 & 1.7591 & 82\% & 82\% \\
+NOAA GFS input & Rain (mm/h) & 0.108 & 0.108 & not corrected & 0.175 & 0.0534 & 0.0534 & 58\% & 58\% \\
+NOAA GFS input & Wind (m/s) & 0.859 & 0.744 & -13.3\% (-22.1\% to -5.4\%) & 0.948 & 0.2737 & 0.2406 & 69\% & 80\% \\
+NOAA GFS input & Pressure (hPa) & 0.862 & 0.862 & not corrected & 1.122 & 0.2770 & 0.2770 & 71\% & 71\% \\
+ERA5 input & Temperature ($^\circ$C) & 0.761 & 0.690 & -9.2\% (-13.8\% to -4.5\%) & 0.709 & 0.2406 & 0.2179 & 75\% & 79\% \\
+ERA5 input & Humidity (\%) & 4.745 & 4.803 & +1.2\% (-0.6\% to +2.7\%) & 5.334 & 1.5421 & 1.5752 & 83\% & 80\% \\
+ERA5 input & Rain (mm/h) & 0.102 & 0.102 & not corrected & 0.173 & 0.0482 & 0.0482 & 75\% & 75\% \\
+ERA5 input & Wind (m/s) & 0.867 & 0.798 & -7.9\% (-17.0\% to +1.7\%) & 1.060 & 0.2778 & 0.2572 & 68\% & 79\% \\
+ERA5 input & Pressure (hPa) & 0.826 & 0.826 & not corrected & 1.109 & 0.2640 & 0.2640 & 72\% & 72\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]\centering\footnotesize
+\caption{Data and split.}\label{tab:weather_table6_setup}
+\begin{tabular}{ll}
+\toprule
+Item & Value \\
+\midrule
+Place & Chennai (13.0827, 80.2707) \\
+Hourly rows & 103,560 \\
+Training & 2015-01-09 to 2025-04-24 \\
+Calibration and model choice & 2025-04-24 to 2025-10-24, 1,448 forecasts \\
+Test year & 2025-10-24 to 2026-10-24, 2,905 forecasts \\
+Final models & Refitted on all data up to 2026-10-24 \\
+New weather & 2026-10-25 to 2026-12-19, 448 forecasts, every 3 h \\
+Models & 78 LightGBM quantile models and one GRU (64 units, last 72 h) \\
+Training time & 35 min on a CPU \\
+\bottomrule
+\end{tabular}
+\end{table*}

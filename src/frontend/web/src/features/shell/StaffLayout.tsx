@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, CloudRain, HelpCircle, LayoutDashboard, LogOut, Radar, Shield, Ship, Watch } from 'lucide-react';
+import { Activity, BarChart3, CloudRain, FlaskConical, HelpCircle, History, LayoutDashboard, LogOut, Radar, Shield, Ship, Watch } from 'lucide-react';
 import { reconnectNow, useLive, type ConnState } from '../../api/live';
 import { useHotkeys, useNow } from '../../lib/hooks';
 import { Button, Kbd } from '../../ui/primitives';
@@ -15,6 +15,8 @@ const NAV = [
   { to: '/weather', label: 'Weather', icon: CloudRain, key: '4' },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, key: '5' },
   { to: '/rov', label: 'ROV units', icon: Ship, key: '6' },
+  { to: '/replay', label: 'Flood replay', icon: History, key: '8' },
+  { to: '/demo', label: 'Demo control', icon: FlaskConical, key: '9', admin: true },
   { to: '/admin', label: 'Admin', icon: Shield, key: '7', admin: true },
 ];
 
@@ -57,7 +59,7 @@ function LiveRegions() {
 export function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
   const rows: [string[], string][] = [
     [['?'], 'Show this help'],
-    [['1'], 'Operations'], [['2'], 'Wearables'], [['3'], 'ROV missions'], [['4'], 'Weather'], [['5'], 'Analytics'], [['6'], 'ROV units'], [['7'], 'Admin'],
+    [['1'], 'Operations'], [['2'], 'Wearables'], [['3'], 'ROV missions'], [['4'], 'Weather'], [['5'], 'Analytics'], [['6'], 'ROV units'], [['7'], 'Admin'], [['8'], 'Flood replay'], [['9'], 'Demo control (admin)'],
     [['/'], 'Search the SOS queue (Operations)'],
     [['j'], 'Next SOS in queue'], [['k'], 'Previous SOS in queue'],
     [['Enter'], 'Open the selected SOS'],

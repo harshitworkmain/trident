@@ -18,7 +18,10 @@ TRIDENT connects the people who need rescue with the people who do it.
   - a prioritised queue with reasons for each priority
   - team and ROV assignment
   - capacity warnings when teams run out
-  - weather and river forecasts
+  - weather and river forecasts, with the rain that three weather agencies expect
+  - rescue routes around probably flooded roads, and teams chosen by driving time
+  - a replay of the 2015, 2021 and 2023 Chennai floods for demonstrations
+  - a demo page and script with 43 emergencies, shortages and failures, no hardware needed
   - analytics on live data
 - **ROVs** are semi-autonomous. They can be piloted from the browser, and their camera feed carries live person detection, face recognition and distance estimates.
 
@@ -29,6 +32,12 @@ decision-support tool, not a certified medical device.
   <img src="assets/images/console-operations.png" alt="Operations console" width="860"/>
 </div>
 
+<div align="center">
+  <img src="assets/images/console-replay.png" alt="Replay of the December 2023 flood with rerouted rescue teams" width="860"/>
+</div>
+
+*Flood replay, December 2023: recorded weather, with invented callers.*
+
 ## What's inside
 
 | Part | Highlights |
@@ -36,6 +45,8 @@ decision-support tool, not a certified medical device.
 | **Public SOS** | Offline-capable PWA, SMS fallback (`SOS <lat>,<lng> P<people> I<injured> T<type>`), tracking link, duplicate detection |
 | **Dispatch** | 0–100 triage score with reasons → P1 (most urgent) to P5; priority ageing; urgency-ordered auto-dispatch; capacity banner with human-confirmed team moves; automatic moves only in extreme cases; optimistic locking |
 | **Wearable ML** | 5 Tier-1 heads trained on real public datasets (stress, fall, activity, HR-trust, rhythm), each chosen by a subject-grouped model tournament, calibrated and exported to ONNX. A Tier-2 fusion state machine validated on real-data false-alarm replays |
+| **Other wearables** | Heart rate, oxygen and position from WHOOP, Fitbit, Galaxy Watch, chest straps and oximeters through an open format; tested with simulated devices only |
+| **Rescue routes** | Team to caller to hospital on Chennai's road map, re-weighted by rain, ground wetness, river level and streets marked as flooded in 2015. A planning aid; its flood estimate has no proven accuracy |
 | **Weather** | Multi-variable p10/p50/p90 forecasts to 48 h (LightGBM + GRU) that beat persistence at every horizon; heat, heavy-rain, wind and flood-risk hazards; GloFAS river discharge |
 | **ROV** | Autonomous transit, exclusive manual control, dead-man stop, a serial bridge to real units, a 1 Hz track, and a live YOLOv8n + LBPH camera feed |
 | **Firmware** | ESP32 band firmware 2.2.0: 1.5 s frames, an 8 min offline queue that keeps event frames, batched idempotent upload, SOS button, buzzer patterns |
@@ -72,6 +83,9 @@ connecting real hardware, and configuration.
 | [Wearable ML architecture](docs/WEARABLE_ML_ARCHITECTURE.md) | Heads, tournament, fusion, decisions |
 | [Training guide](docs/TRAINING_GUIDE.md) | Rebuild every model from raw data |
 | [Weather model](docs/WEATHER_MODEL.md) | Data, method, backtests |
+| [Other wearables](docs/ANY_WEARABLE.md) | Supported devices, what can be checked, the open format |
+| Result figures | [Wearable](docs/reports/result_figures/README.md) (17 figures), [weather](docs/reports/weather_result_figures/README.md) (10 figures), with tables and captions |
+| [Dispatch study](docs/DISPATCH_STUDY.md) | Simulation: when an imperfect wearable helps rescue dispatch |
 | [Resilience and roadmap](docs/RESILIENCE_AND_FUTURE_WORK.md) | Degraded conditions, fallbacks, future work |
 | [All documentation](docs/README.md) | The full index, including generated reports |
 
@@ -101,6 +115,7 @@ src/backend/app/       FastAPI command server (+ migrations in src/backend/migra
 src/frontend/web/      React operations console and public PWA
 src/ml/wearable/       wearable data pipeline, model tournament, export, serving runtime, fusion
 src/ml/weather/        weather forecasting
+src/routing/           flood-aware rescue routes
 src/firmware/          ESP32 band firmware (PlatformIO)
 src/rov/               ROV serial bridge
 src/cv/                ROV vision worker and face enrolment
@@ -112,7 +127,7 @@ docs/                  documentation (generated reports in docs/reports/)
 ## Status
 
 Development phases P0–P8 are complete. The full QA round covered functional, accessibility,
-security, load and failure-injection testing, and all 128 automated tests pass. The roadmap for future
+security, load and failure-injection testing, and all 128 automated tests of that release pass (October 2026; more were added since). The roadmap for future
 versions is in [docs/RESILIENCE_AND_FUTURE_WORK.md](docs/RESILIENCE_AND_FUTURE_WORK.md).
 
 ## Team
