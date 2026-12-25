@@ -2,7 +2,8 @@
 
 This guide covers running TRIDENT in production: the security checklist, a reference single-VM
 setup with Docker Compose, PostgreSQL, backups, upgrades, monitoring, the limits of the current
-single-node design, and security notes.
+single-node design, and security notes. The site that is running now is a smaller setup with SQLite,
+described in [section 10](#10-the-live-site).
 
 For a local development setup, see [GETTING_STARTED.md](GETTING_STARTED.md). The hosting plan
 this guide implements is described in [RESILIENCE_AND_FUTURE_WORK.md](RESILIENCE_AND_FUTURE_WORK.md)
@@ -20,6 +21,7 @@ section 6.1. The API design is in [PLATFORM_DESIGN.md](PLATFORM_DESIGN.md) and
 7. [Health and monitoring](#7-health-and-monitoring)
 8. [Scaling limits of the single-node design](#8-scaling-limits-of-the-single-node-design)
 9. [Security notes](#9-security-notes)
+10. [The live site](#10-the-live-site)
 
 ## 1. Production checklist
 
@@ -39,7 +41,7 @@ Go through every row before the first public start.
 | 10 | SMS webhook | `TRIDENT_SMS_SECRET` = a long random value; `TRIDENT_SMS_NUMBER` = the control-room number shown on the public site | Without the secret, `POST /api/v1/sms/inbound` returns 503. The gateway must send the secret in the `X-SMS-Secret` header. |
 | 11 | API docs off | Leave `TRIDENT_EXPOSE_DOCS` unset | Production hides `/api/docs` and `/api/openapi.json` unless it is `true`. |
 | 12 | `/metrics` not public | Block `/metrics` at the proxy (the Caddyfile below does) or allow it only from your monitoring host. | It is unauthenticated and reveals route names and traffic volume. |
-| 13 | Map tiles | Register the domain with Stadia Maps, or build the console with your own `VITE_MAP_TILE_URL` | Stadia's keyless tiles work on localhost only; other domains must be registered. |
+| 13 | Map tiles | Register the domain with Stadia Maps, or build the console with your own `VITE_MAP_TILE_URL` | Stadia's keyless tiles work on localhost only; other domains must be registered. An unregistered domain shows "401 Invalid Authentication" on the map, and the OpenStreetMap fallback probably does not take over (read from the code, not tested). |
 | 14 | Secrets storage | An `.env` file readable only by the deploy user (`chmod 600`), or your host's secret store | Never commit it. |
 | 15 | Backups | Nightly `pg_dump` off the machine ([section 5](#5-backups-and-restore)) | |
 | 16 | Single worker | Run one uvicorn worker process per database ([section 8](#8-scaling-limits-of-the-single-node-design)) | Live state is held in process memory. |
@@ -51,7 +53,7 @@ The repository `Dockerfile` builds one image that serves both the API and the we
 | Stage | Base | What it does |
 |---|---|---|
 | `web` | `node:22-slim` | `npm ci` and `npm run build` in `src/frontend/web` |
-| runtime | `python:3.12-slim` | Installs `requirements-prod.txt` only (no torch, no training stack). Copies `app.py`, `src/backend`, `src/ml`, `models/` and the built console. Runs as the unprivileged user `trident`. |
+| runtime | `python:3.12-slim` | Installs `requirements-prod.txt` only (no torch, no training stack). Copies `app.py`, `src/backend`, `src/ml`, `src/routing`, `data/geo`, `data/floods`, `data/recordings`, `models/` and the built console. Runs as the unprivileged user `trident`. |
 
 Image details that matter when you deploy:
 
@@ -60,14 +62,18 @@ Image details that matter when you deploy:
   One worker process.
 - `HEALTHCHECK` polls `http://127.0.0.1:8000/healthz` every 30 s. It assumes port 8000, so keep
   `PORT` at its default inside the container.
+- **The weather model needs `libgomp1`, which `python:3.12-slim` and the `Dockerfile` do not include.** Without it
+  the API starts, but `/readyz` reports the weather model as unavailable. Add this line after `WORKDIR /code`:
+  `RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*`.
+  `scripts/deployment/setup.sh` and `auto_update.sh` add it to their own copy of the Dockerfile.
 - `models/` is baked into the image, so the wearable and weather models ship with the code.
 - Not in the image (excluded by `.dockerignore` or not copied): `data/raw`, `data/interim`,
   `data/processed`, local databases, logs, `mlruns`, the vision worker, the ROV bridge and the
   firmware. Consequences:
   - The weather service needs outbound HTTPS to `api.open-meteo.com`; the offline fallback files
     under `data/raw/weather/` are not available in the container.
-  - The replay simulator does not run inside the image. Run it from a development checkout
-    against the deployed URL if you need a drill ([section 7.3](#73-drills)).
+  - The flood replay and Demo control pages work in the image, because their data is copied. Run the
+    command-line simulator from a development checkout ([section 7.3](#73-drills)).
 - The writable directory is `/code/data/databases`. It only matters if you keep SQLite; then
   mount a volume there.
 - `.env` in the repository root is not copied into the image. Configure the container through
@@ -405,6 +411,41 @@ Notes:
   changed the schema, restore the backup taken in step 2 and deploy the previous commit.
 - Keep `TRIDENT_JWT_SECRET` unchanged across upgrades, or every user is signed out.
 
+### 6.1 Automatic updates from GitHub (prepared, not switched on)
+
+Status on 2026-12-26: `scripts/deployment/auto_update.sh` is ready and was tested on a copy of the server.
+The GitHub job, `.github/workflows/deploy.yml`, is not in the repository yet, and the updater is not installed
+on the live server. Until both are done, update by hand ([section 10.2](#102-update-it)).
+
+Once it is on, the server set up by `setup.sh` updates itself after a push to `main`:
+
+1. GitHub runs the `tests` job in `.github/workflows/deploy.yml`: web console build and `pytest`.
+2. The server checks GitHub every 3 minutes. When `tests` has passed for the newest commit on
+   `main`, it builds that commit, copies the database, and restarts the API.
+3. If the build fails, or the new version is not healthy within 5 minutes, the server puts the old
+   version and its database copy back and drops that commit.
+4. The `live` job in GitHub turns green once `https://<site>/version.txt` shows the new commit. It
+   turns red if that has not happened within 40 minutes.
+
+The server only reads the public repository, so GitHub holds no keys and needs no access to it.
+Every push to `main` restarts the site for a short while, also one that changes only documents.
+
+To switch it on, install the updater once on the server, then add `deploy.yml` to `main`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/harshitworkmain/trident/main/scripts/deployment/auto_update.sh -o auto_update.sh
+bash auto_update.sh install
+```
+
+| Command on the server | What it does |
+|---|---|
+| `bash ~/trident-server/update.sh status` | Shows the live version and the last log lines |
+| `bash ~/trident-server/update.sh undo` | Goes back to the version before, keeping today's data; the next push updates again |
+| `bash ~/trident-server/update.sh off` | Stops automatic updates |
+
+To undo without the server, revert the commit on GitHub: the revert is a push like any other.
+`undo` stops and changes nothing if the older version cannot use the current database schema.
+
 ## 7. Health and monitoring
 
 ### 7.1 Endpoints
@@ -545,3 +586,52 @@ meaningful when the reverse proxy overwrites `X-Forwarded-For` ([section 1](#1-p
 - Planned hardening (MFA, refresh token in an HttpOnly cookie, certificate pinning in the
   firmware, encryption at rest, WAF) is listed in
   [RESILIENCE_AND_FUTURE_WORK.md](RESILIENCE_AND_FUTURE_WORK.md) section 11.
+
+## 10. The live site
+
+TRIDENT has been running at [trident-chennai.duckdns.org](https://trident-chennai.duckdns.org) since 2026-12-25. It is a demonstration
+site, not an emergency service.
+
+| Part | What runs |
+|---|---|
+| Server | AWS EC2 `t4g.small` in Mumbai: 2 vCPU (Arm), 2 GB RAM plus 2 GB swap, 20 GB disk, Ubuntu 24.04 |
+| Containers | `api` (the repository image) and `caddy:2` for HTTPS, with Docker Compose |
+| Database | SQLite in the Docker volume `trident_db`. PostgreSQL ([section 4](#4-postgresql-and-migrations)) is planned for later |
+| Address | A free DuckDNS name. The server renews its address every 10 minutes and after a restart |
+| Map | The domain is registered with Stadia Maps |
+| Models | All wearable and weather models load on Arm |
+
+**It differs from the production checklist on purpose:**
+
+- `TRIDENT_ENV=development`, because production mode hides the Demo control page. As a result, `/readyz` shows its
+  details to anyone. Caddy blocks `/metrics`, `/api/docs` and `/api/openapi.json`.
+- `TRIDENT_SEED_DEMO_USERS=false`, so the accounts with the public demo password are never created.
+- There is no backup job yet. Copy the database before you store data that matters
+  ([section 5.2](#52-sqlite-small-single-node-installs)). Use production mode and PostgreSQL for real operations.
+
+### 10.1 Set up a server like it
+
+You need an Ubuntu 24.04 server with ports 80 and 443 open, and a DuckDNS name and token. Copy
+`scripts/deployment/setup.sh` to the server's home folder and run it as a normal user with `sudo`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/harshitworkmain/trident/main/scripts/deployment/setup.sh -o ~/setup.sh
+bash ~/setup.sh
+```
+
+It asks for the DuckDNS name and token, installs Docker, downloads the code and models, builds the image and
+starts the site. It writes everything to `~/trident-server`. The secrets and the generated admin password are in
+`~/trident-server/.env`, which only that user can read. Never commit that file. Then register the domain with
+Stadia Maps.
+
+### 10.2 Update it
+
+After a push to `main`, run this on the server:
+
+```bash
+bash ~/setup.sh
+```
+
+It downloads the new code, rebuilds and restarts. Data and passwords are kept, and the site is offline for a short
+while. It does not run the tests, keep the old version or back up the database, so don't use it shortly before a
+demonstration.

@@ -25,7 +25,7 @@ npm run build        # typecheck + production build → dist/
 | `VITE_MAP_TILE_ATTRIBUTION` | Attribution for a custom tile source. |
 | `VITE_MAP_TILE_DARKEN=1` | Applies the dark CSS filter to a light custom source. |
 
-With no tile URL set, the map uses Stadia Maps `alidade_smooth_dark` (already dark, no CSS filter; keyless on localhost, a deployed domain must be registered with Stadia). After 3 tile errors in a row it falls back to OpenStreetMap standard tiles darkened with a CSS filter, and after 3 more it shows "Map tiles unavailable".
+With no tile URL set, the map uses Stadia Maps `alidade_smooth_dark` (already dark, no CSS filter; keyless on localhost, a deployed domain must be registered with Stadia). After 3 tile errors in a row it falls back to OpenStreetMap standard tiles darkened with a CSS filter, and after 3 more it shows "Map tiles unavailable". The fallback depends on failed tile requests. Stadia answers an unregistered domain with a picture that says "401 Invalid Authentication", which probably does not count as a failure (read from the code, not tested), so register the domain.
 
 ## Mock mode
 

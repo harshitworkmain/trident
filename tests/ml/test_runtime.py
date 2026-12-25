@@ -29,6 +29,7 @@ def test_availability_needs_trained_inputs():
 
 
 @needs_registry
+@pytest.mark.skipif(not (paths.FRAMES_DIR / 'wesad.parquet').exists(), reason='WESAD frames not built')
 def test_streaming_equals_batched_replay():
     df = pd.read_parquet(paths.FRAMES_DIR / 'wesad.parquet')
     sub = df[df['subject'] == df['subject'].iloc[0]].sort_values('frame').iloc[:300].reset_index(drop=True)

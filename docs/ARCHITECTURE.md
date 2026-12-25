@@ -105,9 +105,9 @@ src/rov/                    ROV serial bridge + legacy desktop console
 src/cv/                     vision worker (src/cv/vision) + face enrolment scripts
 models/                     exported models with registries and model cards (wearable/, weather/)
 data/                       raw (zipped datasets), processed (frames, head tables, replays), databases (local SQLite)
-tests/                      backend/ and ml/ test suites (pytest)
+tests/                      backend/, ml/ and routing/ test suites (pytest)
 docs/                       this documentation; generated reports in docs/reports/
-scripts/deployment/         local start scripts
+scripts/deployment/         local start scripts, server setup (setup.sh), automatic updates (auto_update.sh)
 ```
 
 ## 5. Technology
@@ -115,7 +115,8 @@ scripts/deployment/         local start scripts
 | Layer | Choices |
 |---|---|
 | Backend | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, PyJWT, bcrypt, httpx |
-| Data | SQLite (WAL) locally; PostgreSQL in production |
+| Data | SQLite (WAL) locally and on the live site; PostgreSQL supported and recommended for real operations |
+| Hosting | One Arm server (AWS Mumbai) with Docker Compose: the API and Caddy for HTTPS ([DEPLOYMENT.md](DEPLOYMENT.md) §10) |
 | ML serving | onnxruntime, numpy compiled forests, LightGBM (weather) |
 | ML training | scikit-learn, XGBoost, LightGBM, PyTorch (1D-CNN, GRU), MiniRocket (numpy), Optuna, MLflow |
 | CV | ultralytics YOLOv8n, OpenCV contrib (Haar + LBPH) |

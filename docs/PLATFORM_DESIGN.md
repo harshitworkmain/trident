@@ -19,7 +19,8 @@ Decisions confirmed by the user (2026-10-30):
 | Live demo | A replay simulator |
 | P7 | Update the firmware and compile it |
 
-Hosting is deferred to CI/CD.
+Hosting was deferred during the build; the platform has been live on one server since 2026-12-25
+([DEPLOYMENT.md](DEPLOYMENT.md) section 10).
 
 ---
 

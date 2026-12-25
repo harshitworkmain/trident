@@ -23,7 +23,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the big picture, then follow t
 | [GETTING_STARTED.md](GETTING_STARTED.md) | Install, run, live demo, tests, real hardware, configuration, troubleshooting |
 | [USER_GUIDE.md](USER_GUIDE.md) | Public SOS, dispatch, alerts, wearables, ROV missions, weather and analytics, admin, the band |
 | [ANY_WEARABLE.md](ANY_WEARABLE.md) | Using WHOOP, Fitbit, Galaxy Watch, straps and oximeters: supported devices and browsers, what can be assessed, the open format, Google Health setup |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Production checklist, Docker Compose + PostgreSQL + TLS, backups, monitoring, scaling limits |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | The live site and its setup script, production checklist, Docker Compose + PostgreSQL + TLS, backups, monitoring, scaling limits |
 | [PLATFORM_DESIGN.md](PLATFORM_DESIGN.md) | Design principles (consistency/availability, transactions, idempotency, scheduling, auth) and the full REST/WebSocket contract |
 | [WEARABLE_ML_ARCHITECTURE.md](WEARABLE_ML_ARCHITECTURE.md) | Wearable ML design record: frame contract, data, features, heads, tournament, fusion, decisions |
 | [TRAINING_GUIDE.md](TRAINING_GUIDE.md) | Rebuilding the wearable, weather and vision models |

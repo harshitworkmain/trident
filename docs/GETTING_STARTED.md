@@ -3,7 +3,7 @@
 This guide takes you from a fresh clone to a running command center with live demo data, and then
 to real hardware. It is written for a developer or operator who is new to the repository.
 
-For production hosting, see [DEPLOYMENT.md](DEPLOYMENT.md). For how the pieces fit together, see
+For production hosting and the live site, see [DEPLOYMENT.md](DEPLOYMENT.md). For how the pieces fit together, see
 [ARCHITECTURE.md](ARCHITECTURE.md) and [PLATFORM_DESIGN.md](PLATFORM_DESIGN.md). For day-to-day use
 of the console, see [USER_GUIDE.md](USER_GUIDE.md).
 
@@ -359,7 +359,7 @@ afterwards, so your data is not touched. The last results are in
 python -m pytest tests
 ```
 
-There are about 190 tests: `tests/backend` (API, auth, SOS, telemetry, other wearables, dispatch, routes, flood replay, ROV,
+There are about 220 tests: `tests/backend` (API, auth, SOS, telemetry, other wearables, dispatch, routes, flood replay, ROV,
 vision, resilience, demo control), `tests/ml` (wearable features, emulator, fusion, runtime, open format, weather, agencies, vision pipeline)
 and `tests/routing` (road network and flood conditions). Each backend
 test module uses a fresh temporary SQLite database, so the tests never touch
@@ -372,7 +372,8 @@ test module uses a fresh temporary SQLite database, so the tests never touch
 | `python -m pytest tests -q -x` | Everything, quiet, stop at the first failure |
 
 Some ML tests need the full `requirements.txt` environment (training packages, OpenCV contrib,
-ultralytics) and local data files.
+ultralytics) and local data files. Tests whose dataset is not in the repository are skipped. In a full run on
+2026-12-25 (Linux, Python 3.12, training packages, no OpenCV or ultralytics), 209 passed and 9 were skipped.
 
 ## 9. Connect real hardware
 

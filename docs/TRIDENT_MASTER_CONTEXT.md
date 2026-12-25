@@ -92,7 +92,7 @@ model cards, and official web sources for the formats. Every number cites the fi
 - **Priority convention:** **P1 = most urgent**, P5 = least. The v1 system used the opposite direction (higher =
   more urgent), so always state the v2 convention.
 - **Tests:** 128 automated tests (49 backend, 79 ML/weather/vision), all passing as of 2026-10-31. More were added in December;
-  the state on 2026-12-23 is in Appendix B §10.1.
+  on 2026-12-25, 209 passed and 9 were skipped (Appendix B §10.1).
 - **Code size:** about 18,900 lines of non-ML application code; about 6,150 lines of ML and weather code (incl. configs); 1,835 lines
   of tests (Appendix B §15).
 - **Development timeline:**
@@ -104,6 +104,7 @@ model cards, and official web sources for the formats. Every number cites the fi
     Phases P0–P8 ran 2026-10-30/31: data, heads, fusion, platform, firmware, QA and docs.
   - v2 was committed on 2026-10-31 (`5d434b8`); the last commit before the December work is `f45f7ea` (2026-11-08).
   - December 2026: other wearables, live weather, rescue routes, flood replay, demo control and the dispatch study (§2.7).
+  - Live on a public server since 2026-12-25 (Appendix B §9).
 
 ---
 
@@ -980,7 +981,7 @@ remaining limitations, including rule states without positive data and the pendi
 | **4 Design Approach and Details** | 4.1 Design approach / methods: architecture (B §1–2), firmware (B §3), ML pipeline (C §2–§9), weather (C §11), CV (C §12), backend algorithms (B §5), frontend (B §7). 4.2 Codes and standards (§5.9). 4.3 Constraints, alternatives and trade-offs (§5.10) | B, C | Fig.: architecture; Fig.: band block diagram + CAD (`assets/images/cad/*`); Fig.: FreeRTOS task diagram; Fig.: ML pipeline; Fig.: fusion state diagram; Fig.: SOS sequence; Fig.: ROV control path; Fig.: console screenshots (`assets/images/console-*.png`) |
 | **5 Schedule, Tasks and Milestones** | Gantt chart from the iteration log (CTX §4) and the git dates (§0.3); team task split **[TO FILL]** | CTX §4 | Gantt chart |
 | **6 Project Demonstration** | Demo script: public SOS, offline submit, SMS test, Demo control page or `python -m src.backend.app.tools.demo` (43 scenarios with pass or fail, `docs/reports/DEMO_SCENARIOS.md`), fall → stasis alert, auto-dispatch, capacity banner and extreme case, ROV deploy, manual control, dead-man, vision feed, weather and analytics | GETTING_STARTED §7, USER_GUIDE | Screenshots; `assets/videos/*.mp4` |
-| **7 Cost Analysis / Result and Discussion** | 7.1 Cost: BOM spreadsheet (2,388, partial) + missing parts **[TO FILL]**; hosting (free tier / Oracle Always Free). 7.2 Results: Part 2 tables. 7.3 Discussion: C §13, Part 2.5 | Part 2 | Tables I–V from Part 2; plots: fall operating points, weather skill vs horizon, MIMIC ROC, confusion matrices (regenerate from the reports) |
+| **7 Cost Analysis / Result and Discussion** | 7.1 Cost: BOM spreadsheet (2,388, partial) + missing parts **[TO FILL]**; hosting (AWS free plan, one `t4g.small`; Appendix B §9). 7.2 Results: Part 2 tables. 7.3 Discussion: C §13, Part 2.5 | Part 2 | Tables I–V from Part 2; plots: fall operating points, weather skill vs horizon, MIMIC ROC, confusion matrices (regenerate from the reports) |
 | **8 Summary** | Conclusions; future work (RESILIENCE Part II priorities P1–P3) | B §12 | – |
 | References | IEEE numbered | Part 6.1 | – |
 | Appendices | A: firmware pin map and config; B: API list; C: model cards (`models/wearable/*/2.0.0/card.md`); D: test list (B §10.1); E: user guide excerpts | – | – |
@@ -1281,14 +1282,14 @@ where the platform consumes them.
 
 Field-side links (ARCHITECTURE §1 diagram): public phone → HTTPS/offline queue → API; feature phone → SMS → SMS gateway (Android phone/provider) → webhook → API; wearable → schema-2 frames + device key → API; ROV → serial → station bridge → bridge key → API; ROV camera → vision worker → annotated JPEG + detections + vision key → API. Server: API → services → wearable runtime / weather service / DB; scheduler with DB-lease leader election; API → static build + live events → web console.
 
-Deployment shape today: **single-node monolith** (FastAPI + SQLite, in-process ML, scheduler and WebSocket hub) + separate vision worker + ESP32 firmware (`docs/RESILIENCE_AND_FUTURE_WORK.md` Part II intro).
+Deployment shape today, live since 2026-12-25 (§9): **single-node monolith** (FastAPI + SQLite, in-process ML, scheduler and WebSocket hub) + separate vision worker + ESP32 firmware (`docs/RESILIENCE_AND_FUTURE_WORK.md` Part II intro).
 
 #### 1.2 Technology stack (`docs/ARCHITECTURE.md` §5, `requirements*.txt`, `package.json`)
 
 | Layer | Choices |
 |---|---|
 | Backend | Python 3.11+ (dev machine 3.13, Docker 3.12), FastAPI ≥0.115, uvicorn[standard], SQLAlchemy 2, Alembic ≥1.13, PyJWT ≥2.8, bcrypt ≥4.1, httpx, psycopg[binary] 3 |
-| Data | SQLite WAL locally; PostgreSQL (16 in reference deploy) |
+| Data | SQLite WAL locally and on the live site; PostgreSQL (16 in reference deploy) |
 | ML serving | onnxruntime ≥1.17, numpy compiled forests, LightGBM ≥4.0 |
 | CV | ultralytics YOLOv8n (≥8.3), opencv-contrib-python ≥4.11 (Haar + LBPH) |
 | Frontend | React 18.3, react-router-dom 6.30, TypeScript 5.9 (strict), Vite 5.4, uPlot 1.6, Leaflet 1.9 (Stadia `alidade_smooth_dark` tiles, OSM fallback), lucide-react icons, IBM Plex Sans/Mono via @fontsource, hand-written service worker |
@@ -1868,11 +1869,13 @@ Dark "operations console": surfaces `#0d0e10/#141619/#1b1e22/#24282e`, line `#2a
 
 ### 9. Deployment (`Dockerfile`, `docs/DEPLOYMENT.md`)
 
-- Two-stage image: `node:22-slim` (npm ci + build) → `python:3.12-slim`, `requirements-prod.txt` only (no torch), copies app.py, src/backend, src/ml, models/, built console; user `trident`; `TRIDENT_ENV=production`; `HEALTHCHECK` every 30 s on `/healthz`; `uvicorn … --proxy-headers`, one worker, port `${PORT:-8000}`.
+- Two-stage image: `node:22-slim` (npm ci + build) → `python:3.12-slim`, `requirements-prod.txt` only (no torch), copies app.py, src/backend, src/ml, src/routing, data/geo, data/floods, data/recordings, models/, built console; user `trident`; `TRIDENT_ENV=production`; `HEALTHCHECK` every 30 s on `/healthz`; `uvicorn … --proxy-headers`, one worker, port `${PORT:-8000}`.
 - Reference: one VM (~2 vCPU/4 GB) with Docker Compose: `postgres:16`, `api`, `caddy:2` (auto-HTTPS, HSTS `max-age=31536000; includeSubDomains`, overwrites X-Forwarded-For, `/metrics` → 404, `flush_interval -1` for MJPEG); API port not published; `FORWARDED_ALLOW_IPS="*"` inside compose network.
 - Backups: nightly `pg_dump -Fc` 02:15 cron, keep 14 days, off-machine; SQLite online backup API; monthly restore drill.
 - Single-process constraint: in-memory per-device fusion runtimes, WS hub, rate-limit buckets, weather cache, vision frames → no `--workers N`. Safe across processes: idempotency keys, refresh tokens, job leases.
-- History: v1 Flask app deployed on Render (`https://trident-command-center.onrender.com/`, commit `64a7abe` 2026-07-30) and a Dockerfile for Hugging Face Spaces (commit `116e8d7`, 2026-07-06), gunicorn. Current v2 hosting "deferred to CI/CD".
+- History: v1 Flask app deployed on Render (`https://trident-command-center.onrender.com/`, commit `64a7abe` 2026-07-30) and a Dockerfile for Hugging Face Spaces (commit `116e8d7`, 2026-07-06), gunicorn. v2 has been live since 2026-12-25.
+- **Live site (https://trident-chennai.duckdns.org, `docs/DEPLOYMENT.md` §10):** AWS EC2 `t4g.small` in Mumbai (2 vCPU Arm, 2 GB RAM), Ubuntu 24.04, Docker Compose with `api` and `caddy:2` (HTTPS), SQLite. All models load on Arm. A demonstration site: development mode so that Demo control stays visible, demo users off, no backups, load limits not measured. State it in a paper as "deployed on a public server for demonstration", not as operational use.
+- `libgomp1` is missing from the `Dockerfile`; the server scripts add it. Updates are made by hand (`setup.sh`); automatic updates after passing tests are prepared, not switched on (§6.1 there).
 
 ---
 
@@ -1896,9 +1899,11 @@ Backend total 49; ML total 79. Each backend module uses a fresh temporary SQLite
 **Added in December 2026:** test_open_wearables, test_replay, test_routes, test_dispatch and test_demo (backend), test_agencies and test_open_format (ML),
 tests/routing, and more cases in test_weather and test_fusion. Run on 2026-12-23 on a PC without the training packages and datasets: **191 passed,
 5 skipped, 1 failed** (`test_streaming_equals_batched_replay` needs `wesad.parquet`); test_candidates, test_p3v2 and test_schema could not start
-(optuna and jsonschema missing). A full run in the training environment is still to do.
+(optuna and jsonschema missing). **Full run on 2026-12-25** (Linux, Python 3.12, training packages and all exported models): **209 passed,
+9 skipped, 0 failed**. The skipped ones need the camera libraries or datasets that are not in git; `test_streaming_equals_batched_replay`
+is now skipped without `wesad.parquet`, so it was not checked in this run.
 
-Test count history (context log §4): 35 (P2) → 44 (P3 v2) → 61 (P5) → 98 (P6/P7) → 106 (degraded-mode wrap-up) → 108 (SOS button round) → 127 (full QA) → 128 (P8).
+Test count history (context log §4): 35 (P2) → 44 (P3 v2) → 61 (P5) → 98 (P6/P7) → 106 (degraded-mode wrap-up) → 108 (SOS button round) → 127 (full QA) → 128 (P8) → 209 passed and 9 skipped (2026-12-25).
 
 #### 10.2 Full-ecosystem QA round (2026-10-31) (`docs/WEARABLE_ML_SUBPROJECT_CONTEXT.md` §4)
 
@@ -1930,7 +1935,7 @@ Test count history (context log §4): 35 (P2) → 44 (P3 v2) → 61 (P5) → 98 
 | Waiting victim deteriorates (§2) | critical wearable +30 every 10 s re-triage |
 | Weather API down / models missing / DB down / duplicates / browser disconnect / concurrent edits / stolen refresh token / leaked device key / low battery (§3) | cached forecast; API works and `/readyz` reports; 503 + devices buffer; idempotent ingest; WS reconnect + resync; 409; family revoked; rotate key; SENSOR_FAULT suppresses cardiac rules |
 
-Owner inputs outstanding (§4): SMS gateway, Stadia domain registration, helpline confirmation (112, 1070, 1913), device key in `secrets.h`, production secrets.
+Owner inputs outstanding (§4): SMS gateway, helpline confirmation (112, 1070, 1913), device key in `secrets.h`. Done for the live site on 2026-12-25: Stadia domain registration, server secrets.
 
 ---
 
@@ -1938,10 +1943,10 @@ Owner inputs outstanding (§4): SMS gateway, Stadia domain registration, helplin
 
 Sizes S <1 day, M 1–5 days, L 1–3 weeks, XL >3 weeks; priorities P1 next / P2 after first deployment / P3 later.
 
-- **P1 (now):** CI pipeline (§13.1: pytest + PostgreSQL service, tsc + build, `pio run`, ruff/pyflakes, pip-audit/npm audit, Docker + Trivy, staging deploy); first deployment on one VM (Oracle Always Free Arm ~2 OCPU/12 GB or Render Starter) with PostgreSQL + Caddy TLS + backups (§6.1); hardware bring-up + data collection with Polar H10 reference (§9.1); Android SMS gateway (§7.1).
+- **P1 (now):** CI pipeline (§13.1: pytest + PostgreSQL service, tsc + build, `pio run`, ruff/pyflakes, pip-audit/npm audit, Docker + Trivy, staging deploy); ~~first deployment on one VM with Caddy TLS~~ done 2026-12-25 on AWS, PostgreSQL and backups still open (§6.1); hardware bring-up + data collection with Polar H10 reference (§9.1); Android SMS gateway (§7.1).
 - **P2 (next):** multi-replica with Redis (§6.2: Redis pub/sub WS fan-out with seq via INCR, device-affinity consistent hashing on `X-Device-Key` with ~5 KB fusion snapshots every 30 s, Redis Lua token buckets, `SKIP LOCKED` auto-triage); telemetry tiering (§6.4: ~57 MB/device/day; TimescaleDB, compression, 90-day aggregates, Parquet cold); observability (§12: Prometheus/Grafana, OpenTelemetry, Loki; SLOs SOS intake 99.9 %, critical alert frame→console p95 <5 s, ingest success 99.5 %); security (§11: HttpOnly refresh cookie, TOTP MFA, per-account lockout, audit hash-chain, TLS CA pinning, pgcrypto, secret manager with `kid`, Cloudflare WAF; DPDP Act 2023 retention 180 days); responder mobile app (§10.2); offline MBTiles (§7.2); camera calibration + better detector (§9.4).
 - **P3 (later):** LoRa/Meshtastic (SX1262, 30-byte frame every 30–60 s, 2–15 km/hop), ESP-NOW (~200 m/hop), BLE companion, satellite (§7.3); edge kit with offline-first sync (`origin_node`, state-machine merge) (§7.4); event streaming Redpanda/Kafka beyond ~200 devices (+50–200 ms) (§6.3); dispatch intelligence (§8: OSRM ETA routing, Hungarian/OR-Tools assignment with extreme-case rule as hard constraint, DBSCAN mission clustering ~300 m, mutual aid NDRF/SDRF, mass-casualty START-like mode, inventory, responder status); TinyML on band (m2cgen fall Extra-Trees), LittleFS buffer, signed OTA A/B, 24 h battery (§9.2); weather/flood (§9.3: NWP features, pySTEPS radar nowcasting, CWC gauges, HAND inundation, INCOIS surge); ROV CV (§9.4: YOLOv8s/YOLO11n fine-tuned on SeaDronesSee/AFO, ByteTrack, FLIR Lepton, ArcFace, WebRTC, Jetson Orin Nano, drones); ROV autonomy (§10.4: firmware waypoints + return-home, Ping2 sonar, fleet coverage, mission replay); integrations (§10.5: CAP/NDMA SACHET, 112 ERSS, GeoJSON/KML); public features (§10.1: Tamil/Hindi i18n, voice SOS, family reunification, shelter finder).
-- **Open owner decisions (§14):** first host (rec. Oracle VM), SMS path (Android first), video transport (MJPEG until real camera), face-recognition scope (responders only), retention (180 days), long-range networking (LoRa Meshtastic).
+- **Open owner decisions (§14):** ~~first host~~ (decided: AWS), SMS path (Android first), video transport (MJPEG until real camera), face-recognition scope (responders only), retention (180 days), long-range networking (LoRa Meshtastic).
 
 ---
 

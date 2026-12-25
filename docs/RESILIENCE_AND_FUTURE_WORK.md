@@ -67,10 +67,10 @@ survives longer, and power is intermittent.
 | Item | Why | Needed for |
 |---|---|---|
 | **An SMS gateway**: a provider (MSG91, Twilio, Gupshup, …) or a GSM modem / spare Android phone at the control room running an SMS-forwarder app | Receiving SMS SOS. `TRIDENT_SMS_SECRET` and `TRIDENT_SMS_NUMBER` are already supported. | SMS fallback in production |
-| ~~A map-tile key~~: not needed locally (Stadia's dark tiles are served to localhost without a key). For a hosted domain, register the domain in a free Stadia account (no key in code) | Dark basemap | Hosting (CI/CD) |
+| ~~A map-tile key~~: not needed locally (Stadia's dark tiles are served to localhost without a key). For a hosted domain, register the domain in a free Stadia account (no key in code). Done for the live site on 2026-12-25 | Dark basemap | Done |
 | Helpline numbers to show the public | The landing page lists 112, 1070 and 1913; confirm these for the deployment area | Public page |
 | The device API key in `secrets.h` | Registering the real wearable | Hardware test |
-| Production secrets (`TRIDENT_JWT_SECRET`, `TRIDENT_ADMIN_PASSWORD`) | Never seeded in production | CI/CD |
+| Production secrets (`TRIDENT_JWT_SECRET`, `TRIDENT_ADMIN_PASSWORD`) | Never seeded in production. The live server's setup script generates both (2026-12-25) | Done for the live site |
 | ~~Policy: should reallocation ever be automatic?~~ Decided: only in the extreme case above | Safety and accountability | Done |
 
 
@@ -91,7 +91,7 @@ and the ESP32 firmware. 128 tests passed at that point. Nothing below is built y
 
 | Horizon | Theme | Items |
 |---|---|---|
-| **Now (P1)** | Ship it safely | CI pipeline (§13.1); first deployment on one VM with PostgreSQL + TLS + backups (§6.1); hardware bring-up and data collection (§9.1); SMS gateway via the Android phone (§7.1); README / run-docs refresh (P8) |
+| **Now (P1)** | Ship it safely | CI pipeline (§13.1, prepared); ~~first deployment on one VM with TLS~~ done 2026-12-25, still without PostgreSQL and backups (§6.1); hardware bring-up and data collection (§9.1); SMS gateway via the Android phone (§7.1); README / run-docs refresh (P8) |
 | **Next (P2)** | Scale and harden | Multi-replica API with Redis (§6.2); telemetry storage tiering (§6.4); observability stack (§12); token/cookie hardening, MFA, privacy controls (§11); responder mobile app (§10.2); camera calibration and a better detector (§9.4) |
 | **Later (P3)** | Reach and intelligence | LoRa / mesh networking (§7.3); edge kit with offline-first sync (§7.4); event-streaming backbone (§6.3); flood inundation model (§9.3); ETA/optimised dispatch (§8); TinyML on the band (§9.2); WebRTC video and ROV autonomy (§9.4, §10.4); government / CAP integration (§10.5) |
 
@@ -101,9 +101,13 @@ Today the API keeps five kinds of state in memory: per-device fusion runtimes, t
 rate-limit buckets, the weather cache and the vision frames. Scaling out means moving each of these
 deliberately, not just adding replicas.
 
-### 6.1 First deployment: one VM (P1, M)
+### 6.1 First deployment: one VM (P1, M; first version done 2026-12-25)
 
-**Why.** Hosting was deferred to CI/CD.
+**Done.** The platform runs on one AWS Arm server in Mumbai with Docker Compose, Caddy HTTPS and SQLite
+([DEPLOYMENT.md](DEPLOYMENT.md) §10). **Still open:** PostgreSQL, automatic backups, production mode, and `libgomp1` in
+the repository's `Dockerfile`. The original plan follows.
+
+**Why.** Hosting was deferred until the platform was finished.
 
 **Approach.**
 - **Machine:** one always-on VM, for example Oracle Cloud Always Free Arm (about 2 OCPU / 12 GB), or Render Starter as the paid fallback.
@@ -358,7 +362,9 @@ A PWA (or React Native) for team members:
 
 ### 13.1 CI pipeline (P1, M)
 
-GitHub Actions, once git access is the owner's own:
+**Prepared 2026-12-26, not switched on:** a GitHub Actions job for the console build and `pytest`, and a server
+script that installs a commit only after they pass ([DEPLOYMENT.md](DEPLOYMENT.md) §6.1). It covers step 2 and the
+`pytest` part of step 1. The full plan:
 1. `pytest` for backend and ML, with a PostgreSQL service container running the migrations for real.
 2. `npx tsc --noEmit` and `npm run build`.
 3. `python -m platformio run` for the firmware.
@@ -378,7 +384,7 @@ GitHub Actions, once git access is the owner's own:
 
 | Decision | Options | Recommendation |
 |---|---|---|
-| First host | Oracle Always Free VM, Render Starter ($7), Cloud Run | Oracle VM with Docker Compose (§6.1) |
+| First host | Oracle Always Free VM, Render Starter ($7), Cloud Run | Decided 2026-12-25: AWS EC2 in Mumbai with Docker Compose (§6.1) |
 | SMS path | Android phone gateway, cloud provider | Android phone first, a cloud provider as backup |
 | Video transport for real ROVs | Keep MJPEG, move to WebRTC | MJPEG until a real camera is fitted; WebRTC when bandwidth is constrained |
 | Face recognition scope | Responders only, everyone with consent, off | Responders only; blur others |

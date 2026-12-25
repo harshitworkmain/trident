@@ -25,6 +25,9 @@ TRIDENT connects the people who need rescue with the people who do it.
   - analytics on live data
 - **ROVs** are semi-autonomous. They can be piloted from the browser, and their camera feed carries live person detection, face recognition and distance estimates.
 
+**Live demo site:** [trident-chennai.duckdns.org](https://trident-chennai.duckdns.org). The public pages are open; the staff console
+needs a login. It is for demonstrations and is not monitored: do not use it to call for real help.
+
 It is built for Chennai floods and designed to keep working when connectivity fails. TRIDENT is a
 decision-support tool, not a certified medical device.
 
@@ -78,7 +81,7 @@ connecting real hardware, and configuration.
 | [Architecture](docs/ARCHITECTURE.md) | Components, data flows, design principles, repository layout |
 | [Getting started](docs/GETTING_STARTED.md) | Install, run, demo, tests, hardware, configuration |
 | [User guide](docs/USER_GUIDE.md) | The console for each role, ROV piloting, the band |
-| [Deployment](docs/DEPLOYMENT.md) | Production checklist, Docker Compose, PostgreSQL, backups |
+| [Deployment](docs/DEPLOYMENT.md) | The live site, one-script server setup, production checklist, Docker Compose, PostgreSQL, backups |
 | [Platform design and API](docs/PLATFORM_DESIGN.md) | API contract, consistency/availability (CAP), transactions, auth, scheduling, WebSocket |
 | [Wearable ML architecture](docs/WEARABLE_ML_ARCHITECTURE.md) | Heads, tournament, fusion, decisions |
 | [Training guide](docs/TRAINING_GUIDE.md) | Rebuild every model from raw data |
@@ -120,15 +123,19 @@ src/firmware/          ESP32 band firmware (PlatformIO)
 src/rov/               ROV serial bridge
 src/cv/                ROV vision worker and face enrolment
 models/                exported models, registries, model cards
-tests/                 backend and ML test suites
+tests/                 backend, ML and routing test suites
+scripts/deployment/    local start scripts, server setup and automatic updates
 docs/                  documentation (generated reports in docs/reports/)
 ```
 
 ## Status
 
 Development phases P0–P8 are complete. The full QA round covered functional, accessibility,
-security, load and failure-injection testing, and all 128 automated tests of that release pass (October 2026; more were added since). The roadmap for future
-versions is in [docs/RESILIENCE_AND_FUTURE_WORK.md](docs/RESILIENCE_AND_FUTURE_WORK.md).
+security, load and failure-injection testing (October 2026).
+
+Since 25 December 2026 TRIDENT runs on a public server (AWS Mumbai, Docker, HTTPS). In the latest full run,
+on the same day, 209 automated tests passed and 9 were skipped: the skipped ones need datasets or camera
+libraries that are not in the repository. The roadmap for future versions is in [docs/RESILIENCE_AND_FUTURE_WORK.md](docs/RESILIENCE_AND_FUTURE_WORK.md).
 
 ## Team
 
