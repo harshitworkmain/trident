@@ -4,8 +4,8 @@ Results of the simulation and fall-alarm tests of 2026-12-23, for the paper. **T
 submitted or accepted.** The changes in §5 were tried only in the simulation. **They are not built into the platform.**
 
 Nothing here comes from a real flood. No real wearable, victim or rescue team was involved, and no rescue officer has
-reviewed the assumed inputs. The simulation code, protocol and raw results are kept with the paper files, not in this
-repository.
+reviewed the assumed inputs. The simulation code, protocol and raw results are in
+[research/dispatch_study](../research/dispatch_study/README.md).
 
 ## 1. In short
 

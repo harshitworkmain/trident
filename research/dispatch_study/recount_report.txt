@@ -1,0 +1,27 @@
+55 people 1403.35 hours
+model alone 0.72, merged within 10 s        377 per 8 h 2.149 (1.656-2.710) people with none 0.04 max 26
+model alone 0.72, merged within 60 s        353 per 8 h 2.012 (1.563-2.514) people with none 0.04 max 23
+model alone 0.72, merged within 120 s       337 per 8 h 1.921 (1.491-2.405) people with none 0.04 max 23
+model alone 0.72, merged within 150 s       330 per 8 h 1.881 (1.465-2.352) people with none 0.04 max 23
+model alone 0.72, merged within 300 s       309 per 8 h 1.761 (1.388-2.180) people with none 0.04 max 21
+engine 0.72, merged within 0 s              129 per 8 h 0.735 (0.511-0.993) people with none 0.24 max 12
+     fewer than model merged 10 s: 65.8% (56.1-74.2)
+     fewer than model merged 120 s: 61.7% (51.4-70.8)
+     fewer than model merged 150 s: 60.9% (50.3-70.3)
+engine 0.72, merged within 120 s            107 per 8 h 0.610 (0.425-0.824) people with none 0.24 max 11
+     fewer than model merged 120 s: 68.2% (59.8-76.0)
+engine 0.72, merged within 150 s            107 per 8 h 0.610 (0.425-0.824) people with none 0.24 max 11
+     fewer than model merged 150 s: 67.6% (58.9-75.5)
+model alone 0.6, merged within 10 s         616 per 8 h 3.512 (2.785-4.330) people with none 0.02 max 41
+model alone 0.6, merged within 60 s         572 per 8 h 3.261 (2.603-4.003) people with none 0.02 max 38
+model alone 0.6, merged within 120 s        532 per 8 h 3.033 (2.419-3.725) people with none 0.02 max 37
+model alone 0.6, merged within 150 s        520 per 8 h 2.964 (2.374-3.629) people with none 0.02 max 37
+model alone 0.6, merged within 300 s        471 per 8 h 2.685 (2.187-3.244) people with none 0.02 max 31
+engine 0.6, merged within 0 s               210 per 8 h 1.197 (0.910-1.523) people with none 0.09 max 18
+     fewer than model merged 10 s: 65.9% (57.9-72.8)
+     fewer than model merged 120 s: 60.5% (51.5-68.4)
+     fewer than model merged 150 s: 59.6% (50.5-67.7)
+engine 0.6, merged within 120 s             175 per 8 h 0.998 (0.764-1.270) people with none 0.09 max 16
+     fewer than model merged 120 s: 67.1% (59.9-73.5)
+engine 0.6, merged within 150 s             175 per 8 h 0.998 (0.764-1.270) people with none 0.09 max 16
+     fewer than model merged 150 s: 66.3% (59.1-72.9)

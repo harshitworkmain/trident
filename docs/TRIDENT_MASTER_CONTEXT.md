@@ -1200,7 +1200,7 @@ have not read.
 | Tournament | `docs/reports/MODEL_TOURNAMENT_RESULTS.md` |
 | Replay | `docs/reports/WEARABLE_FUSION_REPLAY.md` |
 | Demo scenarios (logic, not accuracy) | `docs/reports/DEMO_SCENARIOS.md` |
-| Dispatch study (simulation) | `docs/DISPATCH_STUDY.md` |
+| Dispatch study (simulation) | `docs/DISPATCH_STUDY.md`; code and raw results in `research/dispatch_study/` |
 | AF external test | `docs/reports/WEARABLE_RHYTHM_PPG_AF_TEST.md` |
 | Data | `docs/reports/WEARABLE_DATA_REPORT.md` |
 | Weather | `docs/WEATHER_MODEL.md`, `models/weather/1.0.0/card.md`, `docs/reports/weather_result_figures/README.md` |

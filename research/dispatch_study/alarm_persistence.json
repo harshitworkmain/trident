@@ -1,0 +1,66 @@
+{
+ "thr0.6_adl": {
+  "trials": 245,
+  "alarm_within_60s_pad": 17,
+  "share": 0.0694,
+  "severe_share_of_alarms": 0.9412,
+  "latency_median_s": 33.0,
+  "alarm_duration_s_median_min_max": [
+   121.5,
+   103.5,
+   124.5
+  ],
+  "alarm_end_after_impact_s_median": 154.5,
+  "state_after_15min_still": {
+   "STABLE": 17
+  }
+ },
+ "thr0.6_fall": {
+  "trials": 104,
+  "alarm_within_60s_pad": 88,
+  "share": 0.8462,
+  "severe_share_of_alarms": 0.8409,
+  "latency_median_s": 32.25,
+  "alarm_duration_s_median_min_max": [
+   121.5,
+   114.0,
+   124.5
+  ],
+  "alarm_end_after_impact_s_median": 153.0,
+  "state_after_15min_still": {
+   "STABLE": 88
+  }
+ },
+ "thr0.72_adl": {
+  "trials": 245,
+  "alarm_within_60s_pad": 9,
+  "share": 0.0367,
+  "severe_share_of_alarms": 0.8889,
+  "latency_median_s": 33.0,
+  "alarm_duration_s_median_min_max": [
+   118.5,
+   106.5,
+   124.5
+  ],
+  "alarm_end_after_impact_s_median": 153.0,
+  "state_after_15min_still": {
+   "STABLE": 9
+  }
+ },
+ "thr0.72_fall": {
+  "trials": 104,
+  "alarm_within_60s_pad": 64,
+  "share": 0.6154,
+  "severe_share_of_alarms": 0.8281,
+  "latency_median_s": 33.0,
+  "alarm_duration_s_median_min_max": [
+   121.5,
+   115.5,
+   124.5
+  ],
+  "alarm_end_after_impact_s_median": 154.5,
+  "state_after_15min_still": {
+   "STABLE": 64
+  }
+ }
+}
