@@ -149,7 +149,7 @@ Security: an unbounded time-series DoS, the idempotency namespace collision, unv
 Today it is a single-node monolith. Five kinds of in-memory state have to move deliberately: WebSocket fan-out to Redis pub/sub (with `seq` via INCR), per-device fusion runtimes to device-affinity routing with roughly 5 KB state snapshots, rate limits to Redis token buckets, weather cache to the DB, and vision frames to a separate relay. Idempotency, leases and refresh tokens are already in the database. Beyond about 200 devices, a Kafka/Redpanda backbone partitioned by device would take inference off the HTTP path.
 
 **Q28. What are the honest limitations, and what would you do next?**
-See section 4. Next: real-hardware data collection with a chest-strap reference to measure the emulator-to-device gap, CI, PostgreSQL and backups for the live server, signal-quality gating of the rhythm head by HR-trust, clinician review of the rule-only states, and camera calibration plus a person-in-water detector for the ROV.
+See section 4. Next: real-hardware data collection with a chest-strap reference to measure the emulator-to-device gap, PostgreSQL and backups for the live server, signal-quality gating of the rhythm head by HR-trust, clinician review of the rule-only states, and camera calibration plus a person-in-water detector for the ROV.
 
 **Q29. What would you do differently?**
 I'd measure real daily-life false alarms from day one. The v1 fall model's 0.972 lab F1 hid 119 alarms per 8 h. I'd also have avoided synthetic labels entirely; the v2 audit had to throw the v1 approach away for that reason.
@@ -168,5 +168,5 @@ I'd measure real daily-life false alarms from day one. The v1 fall model's 0.972
 - **HR-trust is moderate** (macro-F1 0.768), and activity transfers poorly to PAMAP2 (0.59).
 - **Weather** is a statistical short-range model on reanalysis data. Heavy hourly rain is not predictable, the flood output is a risk index, and calibration doesn't fully transfer across seasons.
 - **CV** uses off-the-shelf YOLOv8n (not fine-tuned on people in water), LBPH faces and uncalibrated distances (±30 % at best). Face recognition on victims needs a consent policy.
-- **Platform** is a single node. It has been live since 2026-12-25 on one small AWS server (Docker, HTTPS) as a demonstration, with SQLite, no backups, no CI and no measured load limits. The SMS gateway, LoRa and the edge kit are designed but not built. Restarting loses per-device fusion state (about 2 min of recalibration).
+- **Platform** is a single node. It has been live since 2026-12-25 on one small AWS server (Docker, HTTPS) as a demonstration, with SQLite, no backups and no measured load limits. Pushes are tested by GitHub Actions and go live by themselves when the tests pass (since 2026-12-29). The SMS gateway, LoRa and the edge kit are designed but not built. Restarting loses per-device fusion state (about 2 min of recalibration).
 - **Process.** I built this with AI coding assistants under a phase-by-phase review. Be ready to explain and defend every design choice and number yourself.

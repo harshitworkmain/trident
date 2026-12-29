@@ -411,13 +411,12 @@ Notes:
   changed the schema, restore the backup taken in step 2 and deploy the previous commit.
 - Keep `TRIDENT_JWT_SECRET` unchanged across upgrades, or every user is signed out.
 
-### 6.1 Automatic updates from GitHub (prepared, not switched on)
+### 6.1 Automatic updates from GitHub
 
-Status on 2026-12-26: `scripts/deployment/auto_update.sh` is ready and was tested on a copy of the server.
-The GitHub job, `.github/workflows/deploy.yml`, is not in the repository yet, and the updater is not installed
-on the live server. Until both are done, update by hand ([section 10.2](#102-update-it)).
+Switched on for the live site on 2026-12-29. The first real update passed the tests on GitHub and went live by
+itself. Failed updates and `undo` were tested only on a copy of the server, not on the live one.
 
-Once it is on, the server set up by `setup.sh` updates itself after a push to `main`:
+A server set up by `setup.sh` updates itself after a push to `main`:
 
 1. GitHub runs the `tests` job in `.github/workflows/deploy.yml`: web console build and `pytest`.
 2. The server checks GitHub every 3 minutes. When `tests` has passed for the newest commit on
@@ -425,12 +424,13 @@ Once it is on, the server set up by `setup.sh` updates itself after a push to `m
 3. If the build fails, or the new version is not healthy within 5 minutes, the server puts the old
    version and its database copy back and drops that commit.
 4. The `live` job in GitHub turns green once `https://<site>/version.txt` shows the new commit. It
-   turns red if that has not happened within 40 minutes.
+   turns red if that has not happened within 40 minutes. If the server does not answer at all, for example
+   because it is stopped, the job ends with a warning, and the server updates itself after it is started.
 
 The server only reads the public repository, so GitHub holds no keys and needs no access to it.
 Every push to `main` restarts the site for a short while, also one that changes only documents.
 
-To switch it on, install the updater once on the server, then add `deploy.yml` to `main`:
+To switch it on for another server, set `SITE` in `deploy.yml` to its address and install the updater there once:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/harshitworkmain/trident/main/scripts/deployment/auto_update.sh -o auto_update.sh
@@ -626,12 +626,8 @@ Stadia Maps.
 
 ### 10.2 Update it
 
-After a push to `main`, run this on the server:
+Push to `main`. The site updates itself once the tests pass ([section 6.1](#61-automatic-updates-from-github)) and is
+offline for a short while as it restarts, so don't push in the hour before a demonstration.
 
-```bash
-bash ~/setup.sh
-```
-
-It downloads the new code, rebuilds and restarts. Data and passwords are kept, and the site is offline for a short
-while. It does not run the tests, keep the old version or back up the database, so don't use it shortly before a
-demonstration.
+`bash ~/setup.sh` still updates the server by hand, but it skips the tests, does not keep the old version and does
+not copy the database. Use it only if the automatic updates are off.

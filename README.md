@@ -135,7 +135,8 @@ security, load and failure-injection testing (October 2026).
 
 Since 25 December 2026 TRIDENT runs on a public server (AWS Mumbai, Docker, HTTPS). In the latest full run,
 on the same day, 209 automated tests passed and 9 were skipped: the skipped ones need datasets or camera
-libraries that are not in the repository. The roadmap for future versions is in [docs/RESILIENCE_AND_FUTURE_WORK.md](docs/RESILIENCE_AND_FUTURE_WORK.md).
+libraries that are not in the repository. Since 29 December, every push to `main` runs the tests on GitHub, and the
+live site updates itself when they pass. The roadmap for future versions is in [docs/RESILIENCE_AND_FUTURE_WORK.md](docs/RESILIENCE_AND_FUTURE_WORK.md).
 
 ## Team
 

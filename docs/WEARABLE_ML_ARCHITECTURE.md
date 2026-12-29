@@ -435,7 +435,7 @@ by the P6 platform. As built:
 | Model cards | Data, metrics with confidence intervals, intended use, limitations, subgroup results (e.g. SisFall young vs elderly) |
 | Tests (pytest, `tests/ml/`) | Schema v1/v2, emulator correctness, **feature parity offline vs online**, fusion scenarios, golden predictions from the exported models, latency budget, backend endpoint integration |
 | Monitoring | Prediction log, per-device feature drift against the training reference (PSI) in `/api/ml/status`, and a shadow-mode flag so a new model version can run log-only before being promoted |
-| CI | A GitHub Actions job (console build + tests) is prepared but not switched on ([DEPLOYMENT.md](DEPLOYMENT.md) §6.1) |
+| CI | A GitHub Actions job (console build + tests) runs on every push to `main` ([DEPLOYMENT.md](DEPLOYMENT.md) §6.1) |
 | Security | Remove the committed Kaggle token from the docs (the user should revoke it); pickle data is read through a restricted loader; no pickle model artifacts |
 
 ---

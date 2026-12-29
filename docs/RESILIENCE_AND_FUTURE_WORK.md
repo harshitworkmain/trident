@@ -91,7 +91,7 @@ and the ESP32 firmware. 128 tests passed at that point. Nothing below is built y
 
 | Horizon | Theme | Items |
 |---|---|---|
-| **Now (P1)** | Ship it safely | CI pipeline (§13.1, prepared); ~~first deployment on one VM with TLS~~ done 2026-12-25, still without PostgreSQL and backups (§6.1); hardware bring-up and data collection (§9.1); SMS gateway via the Android phone (§7.1); README / run-docs refresh (P8) |
+| **Now (P1)** | Ship it safely | CI pipeline (§13.1; tests and automatic updates on since 2026-12-29, the other checks still open); ~~first deployment on one VM with TLS~~ done 2026-12-25, still without PostgreSQL and backups (§6.1); hardware bring-up and data collection (§9.1); SMS gateway via the Android phone (§7.1); README / run-docs refresh (P8) |
 | **Next (P2)** | Scale and harden | Multi-replica API with Redis (§6.2); telemetry storage tiering (§6.4); observability stack (§12); token/cookie hardening, MFA, privacy controls (§11); responder mobile app (§10.2); camera calibration and a better detector (§9.4) |
 | **Later (P3)** | Reach and intelligence | LoRa / mesh networking (§7.3); edge kit with offline-first sync (§7.4); event-streaming backbone (§6.3); flood inundation model (§9.3); ETA/optimised dispatch (§8); TinyML on the band (§9.2); WebRTC video and ROV autonomy (§9.4, §10.4); government / CAP integration (§10.5) |
 
@@ -362,7 +362,7 @@ A PWA (or React Native) for team members:
 
 ### 13.1 CI pipeline (P1, M)
 
-**Prepared 2026-12-26, not switched on:** a GitHub Actions job for the console build and `pytest`, and a server
+**Working since 2026-12-29:** a GitHub Actions job for the console build and `pytest`, and a server
 script that installs a commit only after they pass ([DEPLOYMENT.md](DEPLOYMENT.md) §6.1). It covers step 2 and the
 `pytest` part of step 1. The full plan:
 1. `pytest` for backend and ML, with a PostgreSQL service container running the migrations for real.
