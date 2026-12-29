@@ -1,0 +1,85 @@
+# Every push to main: run the tests, then wait until the live site shows the new version.
+#
+# Nothing here connects to the server and no keys are stored on GitHub. The server checks this
+# repository every few minutes and updates itself once the "tests" job below has passed
+# (scripts/deployment/auto_update.sh). Setup and undo: docs/DEPLOYMENT.md, section 6.1.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:            # a newer push replaces the run of an older one
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:                # the server looks for this job by its name: keep it
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The models (~270 MB) are in Git LFS, which has a monthly download limit on the free plan.
+      # Keep them in the Actions cache, so they are downloaded again only when a model changes.
+      - name: List the model files
+        id: models
+        run: echo "hash=$(git lfs ls-files --long | cut -d ' ' -f 1 | sort | sha256sum | cut -c 1-20)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ steps.models.outputs.hash }}
+          restore-keys: lfs-
+      - run: git lfs pull
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/frontend/web/package-lock.json
+      - name: Build the web console
+        working-directory: src/frontend/web
+        run: npm ci && npm run build
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-*.txt
+      - name: Install the Python packages
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-prod.txt -r requirements-ml.txt jsonschema pillow
+      - name: Run the tests
+        run: python -m pytest tests -q -rs
+
+  live:                 # only reports; the server does the update
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for the live site to show this version
+        env:
+          SITE: https://trident-chennai.duckdns.org
+        run: |
+          off=0
+          for i in $(seq 120); do
+            code=$(curl -sS -m 10 -o version.txt -w '%{http_code}' "$SITE/version.txt" 2>/dev/null || true)
+            if [ "$code" = 200 ] && [ "$(head -c 40 version.txt)" = "$GITHUB_SHA" ]; then
+              echo "$SITE now runs $GITHUB_SHA"; exit 0
+            fi
+            # No answer at all (not even an error page) for 15 checks in a row: the server is switched off.
+            if [ "$code" = 000 ]; then off=$((off + 1)); else off=0; fi
+            if [ "$off" -ge 15 ]; then
+              echo "::warning::The tests passed, but the server is not answering, so it is probably switched off. It installs this version by itself within minutes of being started."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::The tests passed, but the live site did not change to this version within 40 minutes. On the server, run: bash ~/trident-server/update.sh status"
+          exit 1
